@@ -117,6 +117,11 @@ button {
 }
 a {
   color: inherit;
+  /* Firefox takes the thickness from the font, which is far too much. */
+  text-decoration-thickness: 1px;
+}
+p {
+  text-wrap: pretty;
 }
 :focus-visible {
   outline: 2.5px solid var(--accent-text);

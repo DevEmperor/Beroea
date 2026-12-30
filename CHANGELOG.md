@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 – 2026-12-30
+
+- Links are no longer underlined with a thick bar in Firefox.
+- A file missing for a moment during an update is no longer remembered by the browser.
+
 ## 1.0.0 – 2026-12-30
 
 The first version, in time for the first reading on 1 January 2027.

@@ -32,10 +32,10 @@ Beröa ist ein kostenloser Leseplan für die ganze Bibel in den Jahren 2027 und 
 </details>
 
 <p align="center">
-  <img src="docs/screenshots/today-phone.webp" width="208" alt="The page for today on a phone">
-  <img src="docs/screenshots/quiz-phone.webp" width="208" alt="A quiz question about Job 1 to 5 with the right answer and its explanation">
-  <img src="docs/screenshots/group-phone.webp" width="208" alt="The group in the dark theme: everyone's progress as a coloured page edge">
-  <img src="docs/screenshots/review-phone.webp" width="208" alt="Looking back in the dark theme: chapters read in each part of the Bible">
+  <img src="docs/screenshots/today-phone.webp" width="180" alt="The page for today on a phone">
+  <img src="docs/screenshots/quiz-phone.webp" width="180" alt="A quiz question about Job 1 to 5 with the right answer and its explanation">
+  <img src="docs/screenshots/group-phone.webp" width="180" alt="The group in the dark theme: everyone's progress as a coloured page edge">
+  <img src="docs/screenshots/review-phone.webp" width="180" alt="Looking back in the dark theme: chapters read in each part of the Bible">
 </p>
 
 ## What it does

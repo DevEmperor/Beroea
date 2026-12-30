@@ -129,6 +129,7 @@
     font-size: 15px;
     color: var(--soft);
     text-decoration: underline;
+    text-decoration-thickness: 1px;
     text-underline-offset: 3px;
     text-decoration-color: var(--line);
   }

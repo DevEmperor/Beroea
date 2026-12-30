@@ -59,6 +59,8 @@ node scripts/checks/seed.mjs           # five people, one group, as of 9 Februar
 | `update.mjs` | The notice about a new version, while the server is swapped |
 | `shots.mjs` | Takes the pictures for the README and `public/og.png` |
 
+Firefox and Safari's engine are worth a look before larger releases, because each of them draws a few things in its own way.
+
 `offline.mjs` and `update.mjs` need the built app (`npm run build && npm run preview`, then `BASE=http://localhost:5191`). `CHECK_OUT` sets where pictures go.
 
 ## Running your own copy

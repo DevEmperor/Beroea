@@ -98,6 +98,7 @@
     border-radius: 11px;
     white-space: nowrap;
     text-decoration: underline;
+    text-decoration-thickness: 1px;
     text-underline-offset: 4px;
   }
   button:focus-visible {
