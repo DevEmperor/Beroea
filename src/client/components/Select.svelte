@@ -89,9 +89,10 @@
       if (el && list) list.scrollTop = el.offsetTop - (list.clientHeight - el.offsetHeight) / 2;
     });
   }
+  /** Also reports the one that was chosen before: to keep it is an answer too. */
   function take(i: number) {
     list?.hidePopover();
-    if (options[i] && options[i].value !== value) change(options[i].value);
+    if (options[i]) change(options[i].value);
   }
   function move(to: number) {
     active = Math.min(options.length - 1, Math.max(0, to));

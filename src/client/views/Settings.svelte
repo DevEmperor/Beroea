@@ -4,7 +4,6 @@
   import { onMount } from 'svelte';
   import { tidy } from '../../shared/clean.ts';
   import { DAYS, MONTHS } from '../../shared/plan.ts';
-  import type { Prefs } from '../../shared/types.ts';
   import Avatar from '../components/Avatar.svelte';
   import NotifySettings from '../components/NotifySettings.svelte';
   import Segmented from '../components/Segmented.svelte';
@@ -12,8 +11,8 @@
   import SizeSetting from '../components/SizeSetting.svelte';
   import Swatches from '../components/Swatches.svelte';
   import Switch from '../components/Switch.svelte';
+  import ToolChoice from '../components/ToolChoice.svelte';
   import { api, errorText } from '../lib/api.ts';
-  import { BIBLESERVER, TOOLS, YOUVERSION, isPartial } from '../lib/bible.ts';
   import { device, motion, setDevice } from '../lib/device.svelte.ts';
   import { choosePicture, pictureAsText } from '../lib/picture.ts';
   import { endpoint, install, isIos, openInstall } from '../lib/push.svelte.ts';
@@ -37,9 +36,6 @@
     const clean = tidy(typed);
     if (clean && clean !== me.name) await set({ name: clean });
     if (store.me && name === typed) name = store.me.name;
-  }
-  function pickTool(tool: Prefs['tool']) {
-    store.setPrefs({ tool, hints: [...new Set([...prefs.hints, 'tool'])] });
   }
 
   async function pickPicture(e: Event & { currentTarget: HTMLInputElement }) {
@@ -120,7 +116,7 @@
     <section class="card" id="plan">
       <header><h2>Dein Plan</h2></header>
       <div class="set choose" style:--words="190px"><span>Beginnt im<small>Er dauert zwei Jahre, bis {monthLabel(prefs.start + 23)}</small></span>
-        <Select label="Beginn des Plans" columns={3} options={startChoices(prefs.start).map((n) => monthOption(n))} value={prefs.start} change={(n) => store.setStart(n)} /></div>
+        <Select label="Beginn des Plans" columns={3} options={startChoices(prefs.start).map((n) => monthOption(n))} value={prefs.start} change={(n) => (n === prefs.start ? store.note('start') : store.setStart(n))} /></div>
       {#if today().month > 0}
         <div class="set choose" style:--words="190px"><span>Offenes zählt ab<small>Was davor liegt, musst du nicht nachholen</small></span>
           <Select
@@ -135,20 +131,7 @@
 
     <section class="card" id="reading">
       <header><h2>Womit du liest</h2></header>
-      <div class="pad">
-        <div class="opts" role="radiogroup" aria-label="Womit du liest">
-          {#each Object.entries(TOOLS) as [id, t] (id)}
-            <button role="radio" aria-checked={prefs.tool === id} onclick={() => pickTool(id as Prefs['tool'])}><span>{t.name}<small>{t.hint}</small></span></button>
-          {/each}
-        </div>
-      </div>
-      {#if prefs.tool === 'bibleserver'}
-        <div class="set choose"><span>Übersetzung{#if isPartial(prefs)}<small>Was es darin noch nicht gibt, öffnet sich in Luther 2017</small>{/if}</span>
-          <Select label="Übersetzung" options={Object.entries(BIBLESERVER).map(([value, label]) => ({ value, label }))} value={prefs.bibleserver} change={(bibleserver) => store.setPrefs({ bibleserver })} /></div>
-      {:else if prefs.tool === 'youversion'}
-        <div class="set choose"><span>Übersetzung{#if isPartial(prefs)}<small>Was es darin noch nicht gibt, öffnet sich in Hoffnung für alle</small>{/if}</span>
-          <Select label="Übersetzung" options={Object.entries(YOUVERSION).map(([value, n]) => ({ value, label: n[1] }))} value={prefs.youversion} change={(youversion) => store.setPrefs({ youversion })} /></div>
-      {/if}
+      <ToolChoice value={prefs} change={(v) => store.setPrefs(v, 'tool')} />
     </section>
 
     <section class="card">

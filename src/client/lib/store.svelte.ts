@@ -298,7 +298,9 @@ class Store {
     this.groups = this.groups.map((g) => (g.members.some((m) => m.id === id) ? { ...g, members: g.members.map((m) => (m.id === id ? change(m) : m)) } : g));
   }
 
-  setPrefs(value: Partial<Prefs>) {
+  /** `step`: the first step that is answered with it, see Steps.svelte. */
+  setPrefs(value: Partial<Prefs>, step?: string) {
+    if (step) value = { ...value, hints: [...new Set([...this.prefs.hints, step])] };
     this.prefs = { ...this.prefs, ...value };
     this.outbox.prefs = { value: { ...this.outbox.prefs?.value, ...value }, at: stamp() };
     if (value.start !== undefined || value.startMonth !== undefined) {
@@ -307,6 +309,10 @@ class Store {
     }
     this.queue(500);
   }
+  /** A step or a hint is done, although no setting has changed. */
+  note(step: string) {
+    if (!this.prefs.hints.includes(step)) this.setPrefs({}, step);
+  }
   /**
    * Lets the plan begin in another month. What has been read stays read. `fresh`: earlier months do not count
    * as open, for joining a plan that is under way.
@@ -314,7 +320,7 @@ class Store {
   setStart(start: number, fresh = false) {
     const t = today();
     const month = planAt(start, t.year, t.m, t.d).month;
-    this.setPrefs({ start, startMonth: fresh ? Math.min(23, Math.max(0, month)) : 0, seenMonth: -1, hints: [...new Set([...this.prefs.hints, 'start'])] });
+    this.setPrefs({ start, startMonth: fresh ? Math.min(23, Math.max(0, month)) : 0, seenMonth: -1 }, 'start');
   }
 
   saveQuiz(day: number, score: number, total: number) {
@@ -545,6 +551,11 @@ export const openBefore = (): PlanDay[] => {
 export const openThisMonth = (): PlanDay[] => {
   const t = today();
   return DAYS.filter((d) => d.month >= store.prefs.startMonth && d.month === t.month && d.d < t.d && !store.done.has(d.id));
+};
+/** The next reading that is still open, from today on. */
+export const nextReading = (): PlanDay | undefined => {
+  const t = today();
+  return DAYS.find((d) => d.id >= Math.max(0, t.month) * 15 + (t.month < 0 ? 0 : Math.min(t.d, 16) - 1) && !store.done.has(d.id));
 };
 /** Where today stands in the plan of someone from the group, who may have begun in another month. */
 export const todayOf = (m: Member): DayInfo => {

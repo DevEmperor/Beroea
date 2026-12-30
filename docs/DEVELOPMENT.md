@@ -86,6 +86,7 @@ node scripts/checks/seed.mjs           # five people in a group and one in her s
 | --- | --- |
 | `api.mjs` | The server without a page: who may do what, limits, privacy, live messages |
 | `flows.mjs` | Two friends use the app with real clicks, from the first visit to deleting the accounts |
+| `steps.mjs` | The first steps on "Heute": each is answered on the spot, and every answer counts |
 | `tour.mjs [scene …]` | Pictures of every page in four sizes, light and dark. Finds content that is too wide, small tap targets, weak contrast and console errors. `DRAWN=150` does the same in the largest size of the settings |
 | `robust.mjs [part …]` | What people do without meaning any harm: nonsense in every field, wild and double taps, odd addresses, damaged storage, foreign answers, a connection that comes and goes. Its parts may run at the same time |
 | `offline.mjs` | The built app without a connection, and a push message on the screen |

@@ -23,12 +23,14 @@
       input?.select();
       document.execCommand('copy');
     }
+    store.note('invited');
     copied = true;
     setTimeout(() => (copied = false), 2200);
   }
   async function share() {
     try {
       await navigator.share({ title: 'Beröa', text: `Liest du mit? In der Gruppe „${group!.name}“ lesen wir die Bibel in zwei Jahren.`, url: link });
+      store.note('invited');
     } catch {
       // Put away without choosing anyone.
     }
@@ -42,7 +44,7 @@
       <QrCode text={link} label="QR-Code mit dem Einladungslink" />
       <figcaption class="soft">Mit der Kamera scannen oder den Link öffnen</figcaption>
     </figure>
-    <input type="text" readonly value={link} bind:this={input} aria-label="Einladungslink" onfocus={(e) => e.currentTarget.select()} />
+    <input type="text" readonly value={link} bind:this={input} aria-label="Einladungslink" onfocus={(e) => e.currentTarget.select()} oncopy={() => store.note('invited')} />
     <div class="acts">
       {#if 'share' in navigator}<button class="btn main" onclick={share}><Share />Link verschicken</button>{/if}
       <button class={['btn', { main: !('share' in navigator) }]} onclick={copy}>

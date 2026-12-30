@@ -2,6 +2,9 @@ import videosJson from '../../../data/videos.json';
 import { BOOKS, CHAPTERS, type PlanDay } from '../../shared/plan.ts';
 import type { Prefs } from '../../shared/types.ts';
 
+/** What someone reads with. The translation is kept for each site. */
+export type Tool = Pick<Prefs, 'tool' | 'bibleserver' | 'youversion'>;
+
 export const TOOLS: Record<Prefs['tool'], { name: string; hint: string }> = {
   bibleserver: { name: 'ERF Bibleserver', hint: 'Öffnet das Kapitel auf bibleserver.com' },
   youversion: { name: 'YouVersion', hint: 'Öffnet die Bibel-App, wenn sie installiert ist' },
@@ -38,7 +41,7 @@ const lacks = {
   NGÜ: (book: number) => book === 17 || (book >= 20 && book < 39),
   108: (book: number) => book < 39 && book !== 18,
 };
-export const isPartial = (prefs: Prefs) => (prefs.tool === 'bibleserver' && prefs.bibleserver === 'NGÜ') || (prefs.tool === 'youversion' && prefs.youversion === '108');
+export const isPartial = (prefs: Tool) => (prefs.tool === 'bibleserver' && prefs.bibleserver === 'NGÜ') || (prefs.tool === 'youversion' && prefs.youversion === '108');
 
 /** Address of a chapter in the chosen Bible, or null for a Bible on paper. */
 export function chapterUrl(prefs: Prefs, chapter: number): string | null {

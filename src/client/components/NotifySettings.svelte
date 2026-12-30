@@ -1,7 +1,7 @@
 <script lang="ts">
   import Clock from '@lucide/svelte/icons/clock';
   import { errorText } from '../lib/api.ts';
-  import { disablePush, enablePush, openInstall, push, testPush } from '../lib/push.svelte.ts';
+  import { openInstall, push, turnPush } from '../lib/push.svelte.ts';
   import { openSheet } from '../lib/router.svelte.ts';
   import { store } from '../lib/store.svelte.ts';
   import { toast } from '../lib/toasts.svelte.ts';
@@ -9,18 +9,6 @@
 
   let n = $derived(store.me!.notify);
   const set = (notify: Partial<typeof n>) => store.setMe({ notify: { ...notify, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } }).catch((e) => toast(errorText(e)));
-
-  async function turn(on: boolean) {
-    try {
-      if (!on) return await disablePush();
-      if (await enablePush()) {
-        void set({});
-        await testPush();
-      }
-    } catch (e) {
-      toast(errorText(e));
-    }
-  }
 </script>
 
 {#if push.status === 'unsupported'}
@@ -33,7 +21,7 @@
   <Switch
     on={push.status === 'on'}
     disabled={push.busy || push.status === 'blocked'}
-    change={turn}
+    change={turnPush}
     hint={push.status === 'blocked' ? 'Du hast sie im Browser gesperrt. Erlaube sie dort wieder in den Einstellungen zu dieser Seite.' : 'Gilt für diesen Browser, auf jedem Gerät einzeln'}>Mitteilungen auf diesem Gerät</Switch
   >
 {/if}

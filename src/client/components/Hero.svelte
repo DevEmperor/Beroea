@@ -10,7 +10,7 @@
   import { capital, minutes, word } from '../lib/format.ts';
   import { openSheet } from '../lib/router.svelte.ts';
   import { firstDay, monthName } from '../lib/schedule.svelte.ts';
-  import { openBefore, openThisMonth, store } from '../lib/store.svelte.ts';
+  import { nextReading, openBefore, openThisMonth, store } from '../lib/store.svelte.ts';
   import { toast } from '../lib/toasts.svelte.ts';
   import { MediaQuery } from 'svelte/reactivity';
   import { cover } from '../lib/cover.svelte.ts';
@@ -26,8 +26,7 @@
   let seen = $state<number[]>([]);
   let book = $derived(store.book);
 
-  /** The next reading that is still open, from today on. */
-  let upcoming = $derived(DAYS.find((d) => d.id >= Math.max(0, t.month) * 15 + (t.month < 0 ? 0 : Math.min(t.d, 16) - 1) && !store.done.has(d.id)));
+  let upcoming = $derived(nextReading());
   let day = $derived<PlanDay | null>(t.day && !store.done.has(t.day.id) ? t.day : ahead ? (upcoming ?? null) : null);
   let url = $derived(day ? chapterUrl(store.prefs, day.chapters[0]) : null);
   let video = $derived(day && store.prefs.videos ? videoFor(day) : null);
@@ -102,7 +101,7 @@
   {:else if t.month < 0 && !ahead}
     <p class="soft">{t.label}</p>
     <h1>{daysLeft === 1 ? 'Morgen geht es los' : `Noch ${word(daysLeft)} Tage`}</h1>
-    <p class="soft">Am {WEEKDAYS[first.getDay()]}, dem 1. {MONTH_NAMES[first.getMonth()]}{first.getFullYear() > t.year + (daysLeft < 60 ? 1 : 0) ? ` ${first.getFullYear()}` : ''}, beginnt dein Plan mit {DAYS[0].title}</p>
+    <p class="soft">Am {WEEKDAYS[first.getDay()]}, dem 1. {MONTH_NAMES[first.getMonth()]}{first.getFullYear() > t.year + (daysLeft < 60 ? 1 : 0) ? ` ${first.getFullYear()}` : ''}, beginnt dein Plan mit <span class="nb">{DAYS[0].title}</span></p>
     <div class="acts">
       {#if store.groups.length}
         <button class="btn main" onclick={() => openSheet({ kind: 'invite', group: store.groups[0].id })}><UserPlus />Freunde einladen</button>
@@ -111,11 +110,11 @@
       {/if}
       <button class="btn" onclick={() => (ahead = true)}>Schon anfangen</button>
     </div>
-    <a class="link" href="/settings#plan">Einen anderen Beginn wählen</a>
+    <button class="link" onclick={() => openSheet({ kind: 'start' })}>Einen anderen Beginn wählen</button>
   {:else if day}
     <p class="soft">{day.id === t.day?.id ? t.label : `Vorausgelesen für den ${day.d}. ${monthName(day.month)}`}</p>
     <h1>{@render ref(day.title)}</h1>
-    <p class="soft">Etwa {minutes(day.minutes)}, <a class="with nb" href="/settings#reading">{readsWith(store.prefs)}</a></p>
+    <p class="soft">Etwa {minutes(day.minutes)}, <button class="with nb" onclick={() => openSheet({ kind: 'tool' })}>{readsWith(store.prefs)}</button></p>
     <div class="acts">
       {#if url}<a class="btn main" {...bibleLink(url)} onclick={() => setTimeout(begin, 60, day)}><BookOpen />Jetzt lesen</a>
       {:else}<button class="btn main" onclick={() => begin(day)}><BookOpen />Jetzt lesen</button>{/if}
@@ -184,9 +183,12 @@
     font-weight: 620;
   }
   .with {
+    text-decoration: underline;
     text-decoration-color: var(--field);
     text-underline-offset: 3px;
+    /* A tall target that does not move the line. */
     padding-block: 10px;
+    margin-block: -10px;
   }
   .acts {
     margin-top: 20px;

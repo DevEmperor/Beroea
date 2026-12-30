@@ -94,7 +94,7 @@
           <p>{apart.name} {apart.start > store.prefs.start ? 'beginnt erst' : 'beginnt schon'} im {monthLabel(apart.start)}, dein Plan im {monthLabel(store.prefs.start)}. Wenn du deinen angleichst, lest ihr jeden Tag dasselbe.</p>
           <div class="acts">
             <button class="btn tight" onclick={() => (store.setStart(apart!.start, true), toast(`Dein Plan beginnt jetzt im ${monthLabel(store.prefs.start)}`))}>Angleichen</button>
-            <button class="btn tight" onclick={() => store.setPrefs({ hints: [...store.prefs.hints, 'apart'] })}>So lassen</button>
+            <button class="btn tight" onclick={() => store.note('apart')}>So lassen</button>
           </div>
         </section>
       {/if}

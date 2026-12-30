@@ -1,8 +1,9 @@
-import { api } from './api.ts';
+import { api, errorText } from './api.ts';
 import { iconIsStale } from './device.svelte.ts';
 import { session } from './keep.ts';
 import { openSheet } from './router.svelte.ts';
 import { store } from './store.svelte.ts';
+import { toast } from './toasts.svelte.ts';
 
 /** Notifications on this device. Which ones someone gets belongs to the account, this is about the device. */
 export const isStandalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
@@ -75,6 +76,19 @@ export async function disablePush() {
     await sub.unsubscribe();
   }
   push.status = 'off';
+}
+
+/** On or off, asked for in a click. A first notification shows that it works. */
+export async function turnPush(on: boolean) {
+  try {
+    if (!on) return await disablePush();
+    if (!(await enablePush())) return;
+    store.note('push');
+    void store.setMe({ notify: { tz: Intl.DateTimeFormat().resolvedOptions().timeZone } }).catch((e) => toast(errorText(e)));
+    await testPush();
+  } catch (e) {
+    toast(errorText(e));
+  }
 }
 
 export async function endpoint(): Promise<string | undefined> {

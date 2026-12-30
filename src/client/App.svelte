@@ -23,7 +23,9 @@
   import OwnSheet from './components/OwnSheet.svelte';
   import PictureSheet from './components/PictureSheet.svelte';
   import RemindSheet from './components/RemindSheet.svelte';
+  import StartSheet from './components/StartSheet.svelte';
   import Toasts from './components/Toasts.svelte';
+  import ToolSheet from './components/ToolSheet.svelte';
   import { today } from './lib/clock.svelte.ts';
   import { cover } from './lib/cover.svelte.ts';
   import { setEdge } from './lib/device.svelte.ts';
@@ -219,6 +221,8 @@
       {:else if s.kind === 'install'}<InstallSheet />
       {:else if s.kind === 'color'}<ColorSheet />
       {:else if s.kind === 'picture'}<PictureSheet />
+      {:else if s.kind === 'start'}<StartSheet />
+      {:else if s.kind === 'tool'}<ToolSheet />
       {:else if s.kind === 'remind'}<RemindSheet />
       {:else}<AccountSheets kind={s.kind} />{/if}
     </svelte:boundary>

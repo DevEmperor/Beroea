@@ -8,13 +8,18 @@
   import UserPlus from '@lucide/svelte/icons/user-plus';
   import Users from '@lucide/svelte/icons/users';
   import X from '@lucide/svelte/icons/x';
+  import { DAYS } from '../../shared/plan.ts';
   import { today } from '../lib/clock.svelte.ts';
-  import { openInstall, push } from '../lib/push.svelte.ts';
-  import { navigate, openSheet } from '../lib/router.svelte.ts';
+  import { openInstall, push, turnPush } from '../lib/push.svelte.ts';
+  import { openSheet } from '../lib/router.svelte.ts';
   import { monthLabel, monthName, planStart } from '../lib/schedule.svelte.ts';
-  import { store } from '../lib/store.svelte.ts';
+  import { nextReading, store } from '../lib/store.svelte.ts';
+  import { toast } from '../lib/toasts.svelte.ts';
 
-  /** The first steps as stations on a way, until all are done or put away. Only one of them is explained at a time. */
+  /**
+   * The first steps as stations on a way, until all are done or put away. Only one of them is explained at a
+   * time. Each is answered right here in a sheet. An answer counts even when everything stays as suggested.
+   */
   interface Step {
     id: string;
     icon: typeof Mail;
@@ -23,19 +28,32 @@
     /** On the button. */
     go: string;
     done: boolean;
+    busy?: boolean;
     run: () => void;
   }
   const has = (h: string) => store.prefs.hints.includes(h);
+
+  /** The browser asks by itself. Where it may not ask any more, only its own settings help. */
+  async function notifications() {
+    if (push.status === 'home-screen') return openInstall();
+    await turnPush(true);
+    if (push.status === 'blocked') toast('Dein Browser lässt keine Mitteilungen zu. In den Einstellungen steht, wie du das änderst.');
+  }
+  // Turned on once is enough: another device does not bring the step back.
+  $effect(() => {
+    if (push.status === 'on') store.note('push');
+  });
+
   let steps = $derived.by((): Step[] => {
     const group = store.groups[0];
     const all: (Step | false)[] = [
-      !store.me!.emailVerified && {
+      {
         id: 'mail',
         icon: Mail,
         text: 'E-Mail-Adresse bestätigen',
         hint: 'Der Link ist unterwegs, sieh auch im Spam-Ordner nach',
         go: 'Nichts angekommen?',
-        done: false,
+        done: store.me!.emailVerified,
         run: () => openSheet({ kind: 'confirm' }),
       },
       {
@@ -45,7 +63,7 @@
         hint: `Im Moment beginnt er im ${monthLabel(planStart())}`,
         go: 'Beginn wählen',
         done: has('start') || store.done.size > 0,
-        run: () => navigate('/settings#plan'),
+        run: () => openSheet({ kind: 'start' }),
       },
       {
         id: 'tool',
@@ -54,7 +72,7 @@
         hint: 'Im Bibleserver, in YouVersion oder in deiner eigenen Bibel',
         go: 'Aussuchen',
         done: has('tool'),
-        run: () => navigate('/settings#reading'),
+        run: () => openSheet({ kind: 'tool' }),
       },
       {
         id: 'group',
@@ -62,17 +80,19 @@
         text: group ? 'Freunde einladen' : 'Mit Freunden lesen',
         hint: group ? 'Schick ihnen den Link zu deiner Gruppe' : 'In einer Gruppe seht ihr, wer gerade liest und wie weit ihr seid',
         go: group ? 'Einladen' : 'Gruppe anlegen',
-        done: store.mates.length > 0,
+        // Sending the link is what one can do oneself. Whether somebody comes is up to them.
+        done: store.mates.length > 0 || (!!group && has('invited')),
         run: () => openSheet(group ? { kind: 'invite', group: group.id } : { kind: 'new-group' }),
       },
-      push.status !== 'unsupported' && {
+      (has('push') || (push.status !== 'unsupported' && push.status !== 'blocked')) && {
         id: 'push',
         icon: Bell,
         text: 'Mitteilungen einschalten',
         hint: 'Damit du merkst, wenn jemand zu lesen beginnt',
         go: 'Einschalten',
-        done: push.status === 'on',
-        run: () => (push.status === 'home-screen' ? openInstall() : navigate('/settings#notifications')),
+        done: has('push'),
+        busy: push.busy,
+        run: notifications,
       },
       {
         id: 'first',
@@ -81,7 +101,7 @@
         hint: today().month < 0 ? `Ab dem 1. ${monthName(0)}, oder wenn du magst schon vorher` : 'Tippe auf „Gelesen“, wenn du fertig bist',
         go: 'Zur Lesung',
         done: store.done.size > 0,
-        run: () => scrollTo({ top: 0, behavior: 'smooth' }),
+        run: () => openSheet({ kind: 'day', day: (nextReading() ?? DAYS[0]).id }),
       },
     ];
     return all.filter((s) => s !== false);
@@ -98,7 +118,7 @@
       <h2>Zum Einstieg</h2>
       <div class="count">
         <span class="nb">{steps.length - left} von {steps.length}</span>
-        <button class="icon away" aria-label="Nicht mehr zeigen" onclick={() => store.setPrefs({ hints: [...store.prefs.hints, 'steps-away'] })}><X /></button>
+        <button class="icon away" aria-label="Nicht mehr zeigen" onclick={() => store.note('steps-away')}><X /></button>
       </div>
     </header>
     <ol>
@@ -115,7 +135,7 @@
         <div class={{ shown: s.id === shown }}>
           <h3>{s.text}</h3>
           <p class="soft">{s.hint}</p>
-          <button class="btn main tight" onclick={s.run}>{s.go}</button>
+          <button class="btn main tight" disabled={s.busy} onclick={s.run}>{s.go}</button>
         </div>
       {/each}
     </div>

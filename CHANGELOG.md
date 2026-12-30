@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.1 – 2026-12-30
+
+- **The first steps are answered on the spot.** When the plan begins and what you read with is asked in a sheet on "Heute" instead of sending you to the settings. The browser asks about notifications at once, and "Zur Lesung" opens the reading.
+- **An answer counts, also when you keep what was suggested.** Until now, taking the suggested month left the step open. Copying or sending the invitation completes its step, and notifications turned on once do not bring theirs back on another device.
+- Whoever begins in an earlier month decides right there whether the months since then are to be caught up on.
+
 ## 1.5.0 – 2026-12-30
 
 - **Signing in without a password.** Beröa sends six digits by e-mail, and typing them in is enough, for a new account as well. Whoever prefers a password can keep or choose one.
