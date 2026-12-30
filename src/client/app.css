@@ -195,7 +195,7 @@ h3 {
   justify-content: center;
   gap: 9px;
   min-height: 52px;
-  padding: 0 22px;
+  padding: 8px 22px;
   border-radius: 15px;
   font-weight: 620;
   font-size: 17.5px;
@@ -227,7 +227,7 @@ h3 {
 .btn.tight {
   min-height: 44px;
   font-size: 16px;
-  padding: 0 16px;
+  padding: 6px 16px;
   border-radius: 12px;
 }
 .btn.wide {
@@ -278,10 +278,21 @@ h3 {
     gap: 7px;
   }
 }
+/* Buttons stand side by side only as long as each keeps to one line. Otherwise everyone gets a line of its own. */
 .acts {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px 10px;
+  max-width: 480px;
+}
+dialog .acts {
+  max-width: none;
+}
+.acts > .btn:not(.tight) {
+  flex: 1 1 auto;
+}
+.acts > .btn.main:not(.tight) {
+  flex-grow: 3;
 }
 
 /* A sheet of paper that holds one thing */

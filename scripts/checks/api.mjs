@@ -1,7 +1,7 @@
 // The server from the outside: accounts, groups, syncing, and above all what nobody must be able to do.
 // Makes its own people, so it may run again and again against the same local database.
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { BASE, client, LOCAL, PASSWORD, report, sleep } from './cdp.mjs';
 
@@ -139,6 +139,40 @@ const now = Date.now();
   const r = await anna.call('PATCH', 'me', { name: 'Anna 2', email: 'evil@example.com', id: 'x', email_verified: 1, color: 'red;background:url(x)', notify: { remindAt: '99:99', tz: 'Nowhere/Land' } });
   const m = r.json.me;
   check('Only the known fields change', m.name === 'Anna 2' && m.email === anna.email && m.id === anna.me.id && !m.emailVerified && /^#[0-9a-f]{6}$/.test(m.color) && m.notify.remindAt === '06:30' && m.notify.tz === 'Europe/Berlin');
+}
+
+// ---- Profile pictures
+{
+  const face = new Uint8Array(readFileSync(new URL('faces/miriam.jpg', import.meta.url)));
+  // The same picture with a comment, as a phone would add place and time.
+  const secret = new TextEncoder().encode('taken at 50.6 N, 8.6 E');
+  const photo = new Uint8Array([...face.slice(0, 2), 0xff, 0xe1, 0, secret.length + 2, ...secret, ...face.slice(2)]);
+  const get = async (c, id) => {
+    const r = await fetch(`${BASE}/api/pictures/${id}`, { headers: c.cookie ? { Cookie: `beroea_session=${c.cookie}` } : {} });
+    return { status: r.status, headers: r.headers, bytes: new Uint8Array(await r.arrayBuffer()) };
+  };
+  check('Guest: PUT me/picture refused', (await person().call('PUT', 'me/picture', face)).status === 401);
+  check('A picture without the header of the app is refused (CSRF)', (await anna.call('PUT', 'me/picture', face, { 'X-Beroea': '0' })).status === 403);
+  const put = await anna.call('PUT', 'me/picture', photo);
+  const id = put.json?.me.picture;
+  check('Anna has a picture', put.status === 200 && /^\w{22}$/.test(id ?? ''), put.text.slice(0, 80));
+  check('Ben is told of it', (await state(ben)).groups[0].members.find((m) => m.id === anna.me.id).picture === id);
+  const seen = await get(ben, id);
+  check('Ben sees it, without place and time', seen.status === 200 && Buffer.compare(seen.bytes, face) === 0, `${seen.status}, ${seen.bytes.length} bytes`);
+  check('It is served as a picture and nothing else', seen.headers.get('content-type') === 'image/jpeg' && seen.headers.get('x-content-type-options') === 'nosniff' && /private/.test(seen.headers.get('cache-control')) && /sandbox/.test(seen.headers.get('content-security-policy')));
+  check('Eve and guests do not see it', (await get(eve, id)).status === 404 && (await get(person(), id)).status === 401);
+  check('The invitation does not show it', !JSON.stringify((await person().call('GET', `invites/${code}`)).json).includes(id));
+  const html = new TextEncoder().encode('<script>alert(1)</script>');
+  const huge = face.slice();
+  const frame = huge.findIndex((x, i) => x === 0xff && [0xc0, 0xc2].includes(huge[i + 1]));
+  huge.set([0xff, 0xff, 0xff, 0xff], frame + 5);
+  const refused = [];
+  for (const bad of [html, face.slice(0, 40), huge, new Uint8Array(0)]) refused.push((await anna.call('PUT', 'me/picture', bad)).status);
+  refused.push((await anna.call('PUT', 'me/picture', new Uint8Array(200_000).fill(255))).status);
+  check('Anything but a small JPEG is refused', refused.join() === '400,400,400,400,413', refused.join());
+  const second = (await anna.call('PUT', 'me/picture', face)).json.me.picture;
+  check('A new picture replaces the old one', second !== id && (await get(ben, id)).status === 404 && (await get(ben, second)).status === 200);
+  check('And can be taken away again', (await anna.call('DELETE', 'me/picture')).json.me.picture === null && (await get(anna, second)).status === 404 && (await state(ben)).groups[0].members.every((m) => m.picture === null));
 }
 
 // ---- Reading now, live

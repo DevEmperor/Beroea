@@ -169,10 +169,6 @@
   }
   .acts {
     margin-top: 20px;
-    max-width: 480px;
-  }
-  .acts > .main {
-    flex: 1 1 auto;
   }
   .chapters {
     margin-top: 16px;

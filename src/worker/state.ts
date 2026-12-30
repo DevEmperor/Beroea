@@ -29,7 +29,7 @@ export async function loadState(env: Env, user: User): Promise<State> {
     env.DB.prepare('SELECT * FROM readings WHERE user_id = ? AND ends_at > ?').bind(user.id, now),
     env.DB.prepare('SELECT g.id, g.name, g.invite, m.role FROM members m JOIN groups g ON g.id = m.group_id WHERE m.user_id = ? ORDER BY m.joined_at').bind(user.id),
     env.DB.prepare(
-      `SELECT m.group_id, m.role, m.joined_at, u.id, u.name, u.color, u.share, u.plan_start, u.start_month, u.days, u.last_at, u.last_on, u.quiz_right, u.quiz_asked,
+      `SELECT m.group_id, m.role, m.joined_at, u.id, u.name, u.color, u.picture, u.share, u.plan_start, u.start_month, u.days, u.last_at, u.last_on, u.quiz_right, u.quiz_asked,
               r.day, r.label, r.minutes, r.started_at, r.ends_at, r.quiet
        FROM members a JOIN members m ON m.group_id = a.group_id JOIN users u ON u.id = m.user_id
        LEFT JOIN readings r ON r.user_id = u.id AND r.ends_at > ?2
@@ -38,7 +38,7 @@ export async function loadState(env: Env, user: User): Promise<State> {
   ]);
 
   type MemberRow = ReadingRow & {
-    group_id: string; role: Role; joined_at: number; id: string; name: string; color: string; share: 0 | 1; plan_start: number; start_month: number;
+    group_id: string; role: Role; joined_at: number; id: string; name: string; color: string; picture: string | null; share: 0 | 1; plan_start: number; start_month: number;
     days: string; last_at: number | null; last_on: string | null; quiz_right: number; quiz_asked: number;
   };
   const byGroup = new Map<string, Member[]>();
@@ -49,6 +49,7 @@ export async function loadState(env: Env, user: User): Promise<State> {
       id: r.id,
       name: r.name,
       color: r.color,
+      picture: r.picture,
       role: r.role,
       joined: r.joined_at,
       start: open ? r.plan_start : null,

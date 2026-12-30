@@ -283,9 +283,6 @@
   .acts {
     margin-top: 16px;
   }
-  .acts .main {
-    flex: 1;
-  }
   .reveal {
     display: grid;
     grid-template-rows: 0fr;

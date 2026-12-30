@@ -221,7 +221,4 @@
     outline: 2.5px solid var(--ink);
     outline-offset: 2px;
   }
-  .acts .main {
-    flex: 1;
-  }
 </style>

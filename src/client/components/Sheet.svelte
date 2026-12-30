@@ -8,7 +8,7 @@
    * A sheet that comes up from the bottom of a phone and stands in the middle of a large screen. It closes
    * with the button, "back", Escape, a tap next to it, and by pulling it down.
    */
-  let { title, big = false, sub, children }: { title: string; big?: boolean; sub?: Snippet; children: Snippet } = $props();
+  let { title, big = false, lead, sub, children }: { title: string; big?: boolean; lead?: Snippet; sub?: Snippet; children: Snippet } = $props();
 
   let dialog: HTMLDialogElement;
   let body: HTMLDivElement;
@@ -62,6 +62,7 @@
 >
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="top" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
+    {@render lead?.()}
     <div class="words">
       <!-- svelte-ignore a11y_autofocus -->
       <h2 id="sheet-title" class={{ big, ref: big }} tabindex="-1" autofocus>{title}</h2>

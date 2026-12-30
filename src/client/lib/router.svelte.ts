@@ -10,6 +10,7 @@ export type Sheet =
   | { kind: 'member'; group: string; user: string }
   | { kind: 'install' }
   | { kind: 'color' }
+  | { kind: 'picture' }
   | { kind: 'confirm' }
   | { kind: 'email' }
   | { kind: 'password' }

@@ -91,7 +91,7 @@
             {const days = $derived(m.id === me.id ? store.done : unpackDays(m.bits))}
             <li>
               <button onclick={() => openSheet({ kind: 'member', group: group.id, user: m.id })}>
-                <Avatar name={m.name} color={m.color} live={!!readingOf(m)} />
+                <Avatar name={m.name} color={m.color} picture={m.picture} live={!!readingOf(m)} size={42} />
                 <span class="words"><b>{m.id === me.id ? 'Du' : m.name}</b><small>{status(m)}</small></span>
                 {#if m.share || m.id === me.id}<span class="share">{days.size === 1 ? 'eine Lesung' : `${days.size} Lesungen`}</span>{/if}
               </button>

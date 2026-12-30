@@ -13,6 +13,8 @@
   let wrong = $state('');
   let busy = $state(false);
   let member = $derived(store.groups.find((g) => g.invite === code));
+  let names = $derived(info?.people.map((p) => p.name) ?? []);
+  let who = $derived(names.length > 4 ? names.slice(0, 4).join(', ') + ' und andere' : list(names));
 
   onMount(async () => {
     try {
@@ -45,10 +47,11 @@
   {#if info}
     <div class="faces">{#each info.people as p, i (i)}<Avatar name={p.name} color={p.color} size={46} />{/each}</div>
     <h1 tabindex="-1">Lies mit in {info.name}</h1>
-    <p>{list(info.people.slice(0, 4).map((p) => p.name))}{info.people.length > 4 ? ' und andere' : ''} {info.people.length === 1 ? 'liest' : 'lesen'} die ganze Bibel in zwei Jahren, vom 1. bis zum 15. jedes Monats etwa zehn Minuten am Tag.</p>
+    <p>{who} {info.people.length === 1 ? 'liest' : 'lesen'} die ganze Bibel in zwei Jahren, vom 1. bis zum 15. jedes Monats etwa zehn Minuten am Tag.</p>
+    {#if member}<p class="in">Du bist schon dabei</p>{/if}
     <p class="wrong" role="alert">{wrong}</p>
     <div class="acts">
-      {#if member}<a class="btn main" href="/group">Du bist schon dabei, weiter zur Gruppe</a>
+      {#if member}<a class="btn main" href="/group">Zur Gruppe</a>
       {:else if store.phase === 'ready'}<button class="btn main wide" disabled={busy} onclick={join}>Beitreten</button>
       {:else}<a class="btn main" href="/register">Konto anlegen und beitreten</a><a class="btn" href="/login">Ich habe schon ein Konto</a>{/if}
     </div>
@@ -87,10 +90,11 @@
     margin-bottom: 12px;
     overflow-wrap: anywhere;
   }
-  .acts {
-    margin-top: 24px;
+  .in {
+    margin-top: 12px;
+    font-weight: 620;
   }
-  .acts .btn {
-    flex: 1 1 200px;
+  .acts {
+    margin-top: 28px;
   }
 </style>

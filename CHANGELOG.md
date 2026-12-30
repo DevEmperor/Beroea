@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 – 2026-12-30
+
+- **Profile pictures.** Choose a photo in the settings, move and enlarge it in the circle, done. Your groups see it wherever your letter was before. Nobody else does, not even with the link of an invitation. Where and when the photo was taken is left out.
+- Buttons no longer break into two lines. Where two of them do not fit side by side, each gets a line of its own.
+
 ## 1.2.1 – 2026-12-30
 
 - A reading that grows from the list into its sheet stays visible on the way. It was hidden behind the sheet and appeared with a flash at the end.

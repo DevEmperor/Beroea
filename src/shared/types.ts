@@ -72,6 +72,8 @@ export interface Me {
   email: string;
   name: string;
   color: string;
+  /** Id of the profile picture, see pictureUrl. */
+  picture: string | null;
   emailVerified: boolean;
   pendingEmail: string | null;
   /** Others see the progress. */
@@ -96,6 +98,7 @@ export interface Member {
   id: string;
   name: string;
   color: string;
+  picture: string | null;
   role: Role;
   joined: number;
   /** When their plan begins, null when they do not share. */
@@ -167,7 +170,11 @@ export const LIMITS = {
   accountsPerNetworkAndDay: 50,
   changesPerPersonAndDay: 3000,
   pushDevices: 8,
+  pictureBytes: 60_000,
+  picturesPerPersonAndDay: 30,
 };
+
+export const pictureUrl = (id: string) => `/api/pictures/${id}`;
 
 /** Read days as bits, 8 per byte. */
 export function packDays(days: Iterable<number>): string {

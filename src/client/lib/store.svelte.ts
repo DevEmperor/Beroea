@@ -342,6 +342,13 @@ class Store {
       throw e;
     }
   }
+  /** A new profile picture, or none any more. */
+  async setPicture(picture: Blob | null) {
+    const { me } = await api<{ me: Me }>('me/picture', picture ? { method: 'PUT', body: picture } : { method: 'DELETE' });
+    this.me = me;
+    this.updateMember(me.id, (m) => ({ ...m, picture: me.picture }));
+    this.remember();
+  }
 
   // ---- Reading now ----------------------------------------------------------------------------------
 

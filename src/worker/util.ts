@@ -27,20 +27,33 @@ export function errorResponse(e: unknown): Response {
   return json({ error: 'internal', message: 'Internal error' }, { status: 500 });
 }
 
-export async function readJson<T = Record<string, unknown>>(req: Request, maxBytes = 64 * 1024): Promise<T> {
+export async function readBytes(req: Request, maxBytes: number): Promise<Uint8Array<ArrayBuffer>> {
   if (Number(req.headers.get('Content-Length') ?? 0) > maxBytes) throw new HttpError(413, 'too-large');
   // The header may be missing or wrong, so reading stops at the limit as well.
-  const decoder = new TextDecoder();
-  let text = '';
+  const chunks: Uint8Array[] = [];
   let size = 0;
   if (req.body) {
     for await (const chunk of req.body as unknown as AsyncIterable<Uint8Array>) {
       size += chunk.byteLength;
       if (size > maxBytes) throw new HttpError(413, 'too-large');
-      text += decoder.decode(chunk, { stream: true });
+      chunks.push(chunk);
     }
-    text += decoder.decode();
   }
+  return joinBytes(chunks);
+}
+
+export function joinBytes(parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
+}
+
+export async function readJson<T = Record<string, unknown>>(req: Request, maxBytes = 64 * 1024): Promise<T> {
+  const text = new TextDecoder().decode(await readBytes(req, maxBytes));
   try {
     const v = JSON.parse(text || '{}');
     if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error();

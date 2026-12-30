@@ -10,11 +10,12 @@ export class ApiError extends Error {
 
 export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
   let res: Response;
+  const file = opts.body instanceof Blob ? opts.body : null;
   try {
     res = await fetch('/api/' + path, {
       method: opts.method ?? (opts.body !== undefined ? 'POST' : 'GET'),
-      headers: { 'Content-Type': 'application/json', 'X-Beroea': '1' },
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      headers: { 'Content-Type': file?.type ?? 'application/json', 'X-Beroea': '1' },
+      body: file ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
       credentials: 'same-origin',
     });
   } catch {
@@ -46,6 +47,7 @@ const MESSAGES: Record<string, string> = {
   'group-full': 'Diese Gruppe ist voll',
   'too-many-groups': 'Du bist schon in acht Gruppen, mehr gehen nicht',
   'no-consent': 'Ohne deine Zustimmung kann Beröa nicht speichern, was du gelesen hast',
+  'bad-picture': 'Dieses Bild lässt sich nicht verwenden',
   unauthorized: 'Du bist nicht mehr angemeldet',
   'push-failed': 'Die Probe-Mitteilung kam nicht an. Schalte die Mitteilungen einmal aus und wieder ein.',
 };

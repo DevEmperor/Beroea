@@ -7,6 +7,7 @@
   import { closeSheet } from '../lib/router.svelte.ts';
   import { dueFor, readingOf, store, todayOf } from '../lib/store.svelte.ts';
   import { toast } from '../lib/toasts.svelte.ts';
+  import Avatar from './Avatar.svelte';
   import DayRow from './DayRow.svelte';
   import Hold from './Hold.svelte';
   import Sheet from './Sheet.svelte';
@@ -38,6 +39,7 @@
 
 {#if m && group}
   <Sheet title={self ? 'Du' : m.name}>
+    {#snippet lead()}<span class="face"><Avatar name={m.name} color={m.color} picture={m.picture} live={!!reading} size={72} /></span>{/snippet}
     {#snippet sub()}{m.role === 'owner' ? 'Verwaltet die Gruppe' : `Dabei seit ${new Date(m.joined).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}`}{/snippet}
     {#if m.share || self}
       <dl>
@@ -56,14 +58,17 @@
     {/if}
     {#if group.role === 'owner' && !self}
       <div class="end">
-        <Hold done={() => run('POST', `${m.name} verwaltet jetzt die Gruppe`)}>Die Gruppe an {m.name} übergeben</Hold>
-        <Hold done={() => run('DELETE', `${m.name} ist nicht mehr in der Gruppe`)}>{m.name} aus der Gruppe nehmen</Hold>
+        <Hold done={() => run('POST', `${m.name} verwaltet jetzt die Gruppe`)}>Die Gruppe übergeben</Hold>
+        <Hold done={() => run('DELETE', `${m.name} ist nicht mehr in der Gruppe`)}>Aus der Gruppe nehmen</Hold>
       </div>
     {/if}
   </Sheet>
 {/if}
 
 <style>
+  .face {
+    padding: 4px 6px 8px 0;
+  }
   .way {
     margin-top: 12px;
   }

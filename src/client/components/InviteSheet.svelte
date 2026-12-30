@@ -56,9 +56,6 @@
   .acts {
     margin-top: 14px;
   }
-  .acts .main {
-    flex: 1;
-  }
   .swap {
     display: grid;
   }

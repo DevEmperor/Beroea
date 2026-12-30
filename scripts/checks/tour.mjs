@@ -27,6 +27,16 @@ const LOOK = `(() => {
     if (!inText && (box.height < 40 || box.width < 40)) out.push('small target ' + Math.round(box.width) + 'x' + Math.round(box.height) + ' ' + name(e));
     if (r.right > W + 1 || r.left < -1) out.push('outside ' + name(e));
   }
+  // Buttons keep to one line.
+  for (const e of root.querySelectorAll('.btn, .seg button')) {
+    if (!visible(e)) continue;
+    const range = document.createRange();
+    range.selectNodeContents(e);
+    const words = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    const lines = new Set();
+    while (words.nextNode()) if (words.currentNode.textContent.trim()) { range.selectNodeContents(words.currentNode); for (const r of range.getClientRects()) lines.add(Math.round(r.top / 8)); }
+    if (lines.size > 1) out.push('button on ' + lines.size + ' lines ' + name(e));
+  }
   // Contrast of every piece of text against the first opaque ground behind it.
   const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const rgba = (c) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); const d = ctx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
@@ -55,6 +65,7 @@ const LOOK = `(() => {
 const now = '2027-02-09T06:40';
 const jonas = (await signIn(0)).cookie;
 const lea = (await signIn(3)).cookie;
+const code = (await (await fetch(`${process.env.BASE ?? 'http://localhost:5190'}/api/state`, { headers: { Cookie: `beroea_session=${jonas}` } })).json()).groups[0].invite;
 /** [name, account, pretended date, path, what to do then, sizes] */
 const all = Object.keys(SIZES);
 const SCENES = [
@@ -81,6 +92,8 @@ const SCENES = [
   ['group', jonas, now, '/group', null, all],
   ['review', jonas, now, '/review', null, all],
   ['settings', jonas, now, '/settings', null, all],
+  ['invitation', null, null, `/invite/${code}`, null, all],
+  ['invitation-in', jonas, now, `/invite/${code}`, null, ['phone', 'desktop']],
   ['quiz', jonas, now, '/quiz/23', null, ['phone', 'desktop']],
   ['quiz-small', jonas, now, '/quiz/11', null, ['small']],
   ['day', jonas, now, '/', (b) => b.click('.row', 'Hiob'), all],
@@ -91,6 +104,7 @@ const SCENES = [
   ['member-long', jonas, now, '/group', (b) => b.click('li button', 'Maximilian'), ['small']],
   ['install', jonas, now, '/settings', (b) => b.click('.set', 'Startbildschirm'), ['phone']],
   ['color', jonas, now, '/settings', (b) => b.click('button[title="Eigene Farbe"]'), ['phone', 'small', 'desktop']],
+  ['picture', jonas, now, '/settings', (b) => b.photo('input[type=file]', new URL('faces/jonas.jpg', import.meta.url)), ['phone', 'small', 'desktop']],
   ['confirm', jonas, now, '/settings', (b) => b.click('.set', 'E-Mail-Adresse bestätigen'), ['phone']],
   ['password', jonas, now, '/settings', (b) => b.click('.set', 'Passwort ändern'), ['phone']],
   ['delete', jonas, now, '/settings', (b) => b.click('.set', 'Konto löschen'), ['phone']],

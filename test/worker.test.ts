@@ -6,6 +6,7 @@ import { BOOKS, CHAPTERS, DAYS, DEFAULT_START as START, MONTHS, planAt, readingS
 import { packDays, unpackDays } from '../src/shared/types.ts';
 import palettes from '../src/worker/icon-palettes.json';
 import { recolor } from '../src/worker/icons.ts';
+import { cleanJpeg } from '../src/worker/pictures.ts';
 import { cleanPrefs } from '../src/worker/state.ts';
 import { b64url, hashPassword, localTime, randomId, str, unb64url, verifyPassword } from '../src/worker/util.ts';
 import { parseWatchwords, unzipXml } from '../src/worker/watchword.ts';
@@ -39,6 +40,30 @@ describe('days as bits', () => {
     expect([...unpackDays(packDays(days))].sort((a, b) => a - b)).toEqual(days);
     expect(unpackDays('').size).toBe(0);
     expect(unpackDays(packDays([-1, 360, 999])).size).toBe(0);
+  });
+});
+
+describe('profile pictures', () => {
+  const face = new Uint8Array(readFileSync(new URL('../scripts/checks/faces/tobias.jpg', import.meta.url)));
+  const segment = (marker: number, text: string) => [0xff, marker, 0, text.length + 2, ...new TextEncoder().encode(text)];
+  it('lose everything that is not the picture', () => {
+    expect(cleanJpeg(face)).toEqual(face);
+    expect(cleanJpeg(new Uint8Array([...face.slice(0, 2), ...segment(0xe1, 'Exif GPS'), ...segment(0xfe, 'note'), ...face.slice(2)]))).toEqual(face);
+  });
+  it('are small square JPEGs or nothing', () => {
+    const side = (width: number, height: number) => {
+      const b = face.slice();
+      const at = b.findIndex((x, i) => x === 0xff && (b[i + 1] === 0xc0 || b[i + 1] === 0xc2));
+      b.set([height >> 8, height & 255, width >> 8, width & 255], at + 5);
+      return cleanJpeg(b);
+    };
+    expect(side(512, 512)).not.toBeNull();
+    for (const [w, h] of [[513, 513], [65535, 65535], [320, 319], [0, 0]]) expect(side(w, h)).toBeNull();
+    // Cut off anywhere before the picture itself, or something else altogether.
+    const start = face.findIndex((x, i) => x === 0xff && face[i + 1] === 0xda);
+    for (let n = 0; n < start; n += 7) expect(cleanJpeg(face.slice(0, n))).toBeNull();
+    expect(cleanJpeg(new TextEncoder().encode('<svg onload="alert(1)">'))).toBeNull();
+    expect(cleanJpeg(new Uint8Array(500).fill(0xff))).toBeNull();
   });
 });
 

@@ -54,6 +54,7 @@ Beröa ist ein kostenloser Leseplan für die ganze Bibel in zwei Jahren. Du begi
 
 - Invite friends with a link. Whoever joins begins in the same month, so you read the same every day.
 - You see who is reading right now, also when they have put the phone away, and join with one tap.
+- Everyone has a colour and, if they like, a picture that only their groups can see.
 - A notification when somebody starts to read, if you want one. Also a daily reminder at a time you set.
 - "Still lesen" (read quietly) keeps a reading to yourself, and you can hide your progress altogether.
 

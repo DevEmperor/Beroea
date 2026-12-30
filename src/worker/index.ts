@@ -4,6 +4,7 @@ import type { Env } from './env.ts';
 import { handleGroups, handleInvites } from './groups.ts';
 import { handleIcon, handleManifest } from './icons.ts';
 import { clientIp, rateLimit } from './limits.ts';
+import { handleMyPicture, handlePictures } from './pictures.ts';
 import { handlePush, remind } from './push.ts';
 import { handleMe, handleReading, handleSync, loadState } from './state.ts';
 import { HttpError, errorResponse, isLocal, json } from './util.ts';
@@ -21,7 +22,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
     if (origin && origin !== url.origin) throw new HttpError(403, 'bad-origin');
   }
   if (area === 'health') return json({ ok: true, version: __APP_VERSION__ });
-  await rateLimit(env.API_LIMIT, `api:${clientIp(req)}`);
+  // Pictures count on their own: a large group shows many at once.
+  await rateLimit(env.API_LIMIT, `${area === 'pictures' ? 'pictures' : 'api'}:${clientIp(req)}`);
 
   switch (area) {
     case 'auth':
@@ -37,7 +39,9 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
     case 'reading':
       return handleReading(req, env, ctx);
     case 'me':
-      return handleMe(req, env, ctx);
+      return rest[0] === 'picture' ? handleMyPicture(req, env, ctx) : handleMe(req, env, ctx);
+    case 'pictures':
+      return handlePictures(req, env, rest[0]);
     case 'groups':
       return handleGroups(req, env, ctx, rest);
     case 'invites':

@@ -29,7 +29,9 @@ The page works on its own copy of everything. A tick counts at once, is kept in 
 
 ### What others may see
 
-The server decides, not the page (`src/worker/state.ts`). Members of the same group see name, colour, read days and the last reading. With "share" off they see only name and colour. A quiet reading is not told to anyone, neither live nor as a notification.
+The server decides, not the page (`src/worker/state.ts`). Members of the same group see name, colour, picture, read days and the last reading. With "share" off they see only name, colour and picture. A quiet reading is not told to anyone, neither live nor as a notification.
+
+The app cuts a profile picture to 320 × 320 pixels before it is sent. The Worker takes only a small square JPEG, drops everything in the file that is not the picture (`src/worker/pictures.ts`) and keeps it in the database. Each picture has an id that cannot be guessed, and even with it only members of a common group get it. A new picture has a new id, so browsers may keep the old one without ever showing it by mistake.
 
 ## Working on it
 

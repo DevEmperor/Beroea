@@ -23,7 +23,7 @@
 
 <div class="strip">
   <a href="/group">
-    <span class="faces">{#each faces as m (m.id)}<Avatar name={m.name} color={m.color} live={now.includes(m)} size={32} />{/each}</span>
+    <span class="faces">{#each faces as m (m.id)}<Avatar name={m.name} color={m.color} picture={m.picture} live={now.includes(m)} size={32} />{/each}</span>
     <span>{text}</span>
   </a>
   {#if join !== undefined && join !== null}<button class="btn tight" onclick={() => openSheet({ kind: 'day', day: join! })}>Mitlesen</button>{/if}

@@ -22,7 +22,7 @@ async function until(page, text, { gone = false, ms = 4000 } = {}) {
 }
 const sees = async (name, page, text, opts) => {
   const ms = await until(page, text, opts);
-  check(name, ms > 0, ms ? `${ms} ms` : `"${text}" ${opts?.gone ? 'still there' : 'missing'}: ${(await page.text()).replace(/\s+/g, ' ').slice(0, 240)}`);
+  check(name, ms > 0, ms ? `${ms} ms` : `"${text}" ${opts?.gone ? 'still there' : 'missing'}: ${(await page.text()).replace(/\s+/g, ' ').slice(0, 700)}`);
   return ms;
 };
 const sheet = (page) => page.evaluate(`!!document.querySelector('dialog[open]')`);
@@ -110,6 +110,7 @@ await step('group', async () => {
   link = await a.evaluate(`document.querySelector('dialog input[readonly]')?.value ?? ''`);
   check('invitation link', /\/invite\/[\w-]{16,}$/.test(link), link);
   await b.go(new URL(link).pathname);
+  await sees('the invitation says who reads', b, 'Anna liest die ganze Bibel');
   await sees('invitation names group and person', b, 'Lies mit in Probe ' + run);
   await b.click('a.main', 'Konto anlegen und beitreten');
   await sees('registration knows the group', b, 'Danach bist du in der Gruppe');
@@ -233,6 +234,30 @@ await Promise.all([
     });
   })(),
 ]);
+await step('picture', async () => {
+  await b.click('nav a', 'Heute');
+  await a.click('.me');
+  // Red above, blue below. Enlarged and pulled down, only the red part is left.
+  await a.photo('input[type=file]');
+  check('the chosen photo opens for cutting', await sheet(a));
+  for (let i = 0; i < 2; i++) await a.click('[aria-label="Größer"]');
+  const [x, y] = await a.point('.stage');
+  await a.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+  for (let i = 1; i <= 8; i++) await a.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: y + i * 30, button: 'left', buttons: 1 });
+  await a.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y: y + 240, button: 'left', clickCount: 1 });
+  await a.click('dialog button.main', 'Übernehmen');
+  await sleep(900);
+  check('the sheet closes after saving', !(await sheet(a)));
+  /** Side and colours above and below of the picture in a circle. */
+  const look = (page, where) =>
+    page.evaluate(`(async () => { const i = document.querySelector('${where} .avatar img'); if (!i) return 'none'; await i.decode(); const c = document.createElement('canvas'); c.width = c.height = i.naturalWidth; const x = c.getContext('2d'); x.drawImage(i, 0, 0); const at = (y) => { const d = x.getImageData(c.width / 2, c.height * y, 1, 1).data; return d[0] > d[2] ? 'red' : 'blue'; }; return [c.width, at(0.1), at(0.9)].join(' '); })()`);
+  check('the own picture is there', (await look(a, '.me')) === '320 red red', await look(a, '.me'));
+  check('the friend sees it without reloading', (await look(b, '.strip')) === '320 red red', await look(b, '.strip'));
+  await a.click('button', 'Entfernen');
+  await sleep(700);
+  check('taken away, the letter is back for both', (await look(a, '.me')) === 'none' && (await look(b, '.strip')) === 'none');
+  await a.click('nav a', 'Heute');
+});
 await step('settings', async () => {
   await b.click('nav a', 'Heute');
   await a.click('.me');

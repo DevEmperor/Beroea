@@ -16,6 +16,7 @@
   import MemberSheet from './components/MemberSheet.svelte';
   import NewGroupSheet from './components/NewGroupSheet.svelte';
   import OwnSheet from './components/OwnSheet.svelte';
+  import PictureSheet from './components/PictureSheet.svelte';
   import Toasts from './components/Toasts.svelte';
   import { today } from './lib/clock.svelte.ts';
   import { checkPush } from './lib/push.svelte.ts';
@@ -151,7 +152,7 @@
       <div class="line">
         <a class="brand" href="/"><Mark size={29} />Beröa</a>
         {#if !store.online}<span class="off">Ohne Verbindung</span>{/if}
-        <a class="me" href="/settings" aria-label="Einstellungen" aria-current={tab === 4 ? 'page' : undefined}><Avatar name={store.me!.name} color={store.me!.color} live={!!store.reading} size={34} /></a>
+        <a class="me" href="/settings" aria-label="Einstellungen" aria-current={tab === 4 ? 'page' : undefined}><Avatar name={store.me!.name} color={store.me!.color} picture={store.me!.picture} live={!!store.reading} size={34} /></a>
       </div>
     </div>
     <main>
@@ -187,6 +188,7 @@
     {:else if s.kind === 'member'}<MemberSheet id={s.group} user={s.user} />
     {:else if s.kind === 'install'}<InstallSheet />
     {:else if s.kind === 'color'}<ColorSheet />
+    {:else if s.kind === 'picture'}<PictureSheet />
     {:else}<AccountSheets kind={s.kind} />{/if}
   {/key}
 {/if}

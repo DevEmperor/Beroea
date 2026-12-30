@@ -60,6 +60,8 @@ Für ein Konto speichert Beröa:
 - dein **Passwort** nur als nicht umkehrbaren Hash (PBKDF2), nie im Klartext,
 - deine **Farbe**, deine Einstellungen, deine Zeitzone für die Erinnerung, den Zeitpunkt der Registrierung und
   deiner Einwilligung und ob deine E-Mail-Adresse bestätigt ist,
+- dein **Bild**, wenn du eins auswählst. Das ist freiwillig. Dein Gerät schickt nur den gewählten Ausschnitt in
+  klein. Angaben zu Ort und Zeit der Aufnahme werden dabei entfernt,
 - bei einer Änderung der E-Mail-Adresse die neue Adresse, bis du sie bestätigt hast,
 - deine **Anmeldungen**: je Gerät einen Schlüssel (nur als Hash), Beginn und Ablauf sowie die Kennung des
   Browsers (bis zu 200 Zeichen). Eine Anmeldung gilt 180 Tage und verlängert sich, solange du Beröa nutzt. Beim
@@ -83,14 +85,16 @@ Was die anderen sehen, kannst du unabhängig davon in den Einstellungen abschalt
 
 ## 6. Was deine Gruppe sieht
 
-Wenn du einer Gruppe beitrittst, sehen ihre Mitglieder deinen Namen, deine Farbe, seit wann du dabei bist, welche
-Lesungen du abgehakt hast, wann du zuletzt gelesen hast, in welchem Monat du begonnen hast, ob du gerade liest und wie viele Quizfragen du
-insgesamt richtig hattest. Deine E-Mail-Adresse sehen sie nicht.
+Wenn du einer Gruppe beitrittst, sehen ihre Mitglieder deinen Namen, deine Farbe, dein Bild, seit wann du dabei
+bist, welche Lesungen du abgehakt hast, wann du zuletzt gelesen hast, in welchem Monat du begonnen hast, ob du
+gerade liest und wie viele Quizfragen du insgesamt richtig hattest. Deine E-Mail-Adresse sehen sie nicht.
 
-- Unter **Einstellungen** schaltest du mit **Meinen Fortschritt zeigen** alles bis auf Name, Farbe und
+- Unter **Einstellungen** schaltest du mit **Meinen Fortschritt zeigen** alles bis auf Name, Farbe, Bild und
   Beitrittsdatum aus. Mit **Still lesen** sieht niemand, dass du gerade liest.
+- Dein Bild kannst du dort jederzeit **entfernen**. Der Server löscht es sofort. Eine Kopie kann noch bis zu 30
+  Tage im Zwischenspeicher der Browser liegen, die es angezeigt haben.
 - Wer den Einladungslink einer Gruppe öffnet, sieht ihren Namen sowie Vornamen und Farben von bis zu zwölf
-  Mitgliedern, noch bevor er beitritt.
+  Mitgliedern, noch bevor er beitritt. Bilder sieht er erst als Mitglied.
 
 ## 7. Mitteilungen
 
@@ -112,7 +116,8 @@ zurückzusetzen. Es gibt keinen Newsletter. Versendet werden die E-Mails über d
 ## 9. Auf deinem Gerät
 
 Damit Beröa auch ohne Internet funktioniert, speichert die Seite in deinem Browser eine Kopie deines Fortschritts
-und deiner Gruppen, die Einstellungen dieses Geräts, die Losungen des Monats und die Dateien der Seite selbst.
+und deiner Gruppen, die Bilder der Mitglieder, die Einstellungen dieses Geräts, die Losungen des Monats und die
+Dateien der Seite selbst.
 
 Ein einziges **Cookie** gibt es: `beroea_session` hält dich angemeldet. Es ist technisch notwendig und wird nur
 dafür verwendet (§ 25 Abs. 2 Nr. 2 TDDDG). Ohne Konto wird es nicht gesetzt.

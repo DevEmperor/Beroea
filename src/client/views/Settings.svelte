@@ -4,6 +4,7 @@
   import { onMount } from 'svelte';
   import { DAYS, MONTHS } from '../../shared/plan.ts';
   import type { Prefs } from '../../shared/types.ts';
+  import Avatar from '../components/Avatar.svelte';
   import NotifySettings from '../components/NotifySettings.svelte';
   import Segmented from '../components/Segmented.svelte';
   import Select from '../components/Select.svelte';
@@ -12,6 +13,7 @@
   import { api, errorText } from '../lib/api.ts';
   import { BIBLESERVER, TOOLS, YOUVERSION, isPartial } from '../lib/bible.ts';
   import { device, motion, setDevice } from '../lib/device.svelte.ts';
+  import { choosePicture, pictureAsText } from '../lib/picture.ts';
   import { endpoint, install, isIos, openInstall } from '../lib/push.svelte.ts';
   import { navigate, openSheet, route } from '../lib/router.svelte.ts';
   import { today } from '../lib/clock.svelte.ts';
@@ -31,6 +33,20 @@
     store.setPrefs({ tool, hints: [...new Set([...prefs.hints, 'tool'])] });
   }
 
+  async function pickPicture(e: Event & { currentTarget: HTMLInputElement }) {
+    const input = e.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      await choosePicture(file);
+      openSheet({ kind: 'picture' });
+    } catch {
+      toast('Dieses Bild lässt sich nicht öffnen');
+    }
+    // So the same file can be chosen once more.
+    input.value = '';
+  }
+
   onMount(() => {
     if (route.hash) document.getElementById(route.hash)?.scrollIntoView();
   });
@@ -46,10 +62,11 @@
     store.forget();
     navigate('/', { replace: true });
   }
-  function download() {
+  async function download() {
     const data = {
       name: me.name,
       email: me.email,
+      picture: me.picture ? await pictureAsText(me.picture) : null,
       planStart: monthLabel(prefs.start),
       readings: [...store.ticks.values()].filter((t) => t[1]).sort((a, b) => a[0] - b[0]).map((t) => ({ reading: DAYS[t[0]].title, planned: dayDate(DAYS[t[0]]), readOn: t[3] })),
       ownReading: store.own.filter((o) => !o.deleted).map((o) => ({ title: o.title, read: o.read, of: o.total })),
@@ -71,6 +88,16 @@
     <section class="card">
       <header><h2>Du</h2></header>
       <div class="pad">
+        <div class="face">
+          <Avatar name={me.name} color={me.color} picture={me.picture} size={76} />
+          <div>
+            <div class="acts">
+              <label class="btn tight">{me.picture ? 'Ändern' : 'Bild auswählen'}<input class="vh" type="file" accept="image/*" onchange={pickPicture} /></label>
+              {#if me.picture}<button class="btn tight" onclick={() => store.setPicture(null).catch((e) => toast(errorText(e)))}>Entfernen</button>{/if}
+            </div>
+            <p class="soft">Nur deine Gruppen sehen es</p>
+          </div>
+        </div>
         <label class="field">
           <span>Name</span>
           <input type="text" bind:value={name} maxlength="40" autocomplete="given-name" onchange={() => (name.trim() ? name.trim() !== me.name && set({ name }) : (name = me.name))} />
@@ -176,6 +203,24 @@
   .halves {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+  }
+  .face {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 4px 0 20px;
+  }
+  .face label {
+    position: relative;
+    cursor: pointer;
+  }
+  .face label:focus-within {
+    outline: 2.5px solid var(--accent-text);
+    outline-offset: 2px;
+  }
+  .face p {
+    margin-top: 7px;
+    font-size: 15px;
   }
   .lab {
     font-weight: 600;

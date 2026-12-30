@@ -19,6 +19,7 @@ export interface User {
   name: string;
   email_verified: number;
   color: string;
+  picture: string | null;
   share: 0 | 1;
   quiet: 0 | 1;
   n_start: 0 | 1;
@@ -34,7 +35,7 @@ export interface User {
 }
 /** Everything but the password hash, which leaves the database only where a password is checked. */
 export const USER_COLUMNS =
-  'u.id, u.email, u.pending_email, u.name, u.email_verified, u.color, u.share, u.quiet, u.n_start, u.n_done, u.n_remind, u.remind_at, u.tz, u.plan_start, u.start_month, u.prefs, u.prefs_at, u.created_at';
+  'u.id, u.email, u.pending_email, u.name, u.email_verified, u.color, u.picture, u.share, u.quiet, u.n_start, u.n_done, u.n_remind, u.remind_at, u.tz, u.plan_start, u.start_month, u.prefs, u.prefs_at, u.created_at';
 
 function cookie(req: Request, value: string, maxAgeSec: number): string {
   const secure = isLocal(new URL(req.url)) ? '' : '; Secure';
@@ -81,6 +82,7 @@ export function publicMe(u: User): Me {
     email: u.email,
     name: u.name,
     color: u.color,
+    picture: u.picture,
     emailVerified: !!u.email_verified,
     pendingEmail: u.pending_email,
     share: u.share,

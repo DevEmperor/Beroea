@@ -19,7 +19,7 @@
   <ul>
     {#each people.slice(0, 8) as { m, reading } (m.id)}
       <li>
-        <Avatar name={m.name} color={m.color} live={!!reading} />
+        <Avatar name={m.name} color={m.color} picture={m.picture} live={!!reading} />
         <div class="words">
           {#if reading}
             {const min = $derived(Math.floor((clock.real - reading.from) / 60_000))}

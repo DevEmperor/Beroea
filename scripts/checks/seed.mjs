@@ -2,6 +2,7 @@
 // other checks. Run it once against a fresh local database:
 //   rm -rf .wrangler/state && npm run db:migrate:local && npm run dev   (and then, next to it)
 //   node scripts/checks/seed.mjs
+import { readFileSync } from 'node:fs';
 import { client, LOCAL, PASSWORD, PEOPLE } from './cdp.mjs';
 
 if (!LOCAL) throw new Error('Only for the local server');
@@ -40,5 +41,10 @@ await miriam.call('POST', 'sync', { ticks: ticks(range(0, 23), 22 * HOUR), quiz:
 await tobias.call('POST', 'sync', { ticks: ticks(range(0, 24), 0.7 * HOUR), quiz: range(0, 24).map((d) => [d, d % 4 ? 3 : 4, 4, now]) });
 await lea.call('POST', 'sync', { ticks: ticks(range(0, 17, [3, 8]), 60 * HOUR) });
 await max.call('PATCH', 'me', { share: 0 });
+// Three of them have a picture (drawn), the others show their letter.
+for (const [c, name] of [[jonas, 'jonas'], [miriam, 'miriam'], [tobias, 'tobias']]) {
+  const r = await c.call('PUT', 'me/picture', new Uint8Array(readFileSync(new URL(`faces/${name}.jpg`, import.meta.url))));
+  if (r.status !== 200) throw new Error(`Picture of ${name}: ${r.status} ${r.text}`);
+}
 await miriam.call('POST', 'reading', { day: 23 });
 console.log(`Group ${g.group}, invitation /invite/${code}`);

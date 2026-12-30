@@ -6,7 +6,7 @@
 //   CHECK_OUT  where pictures and browser profiles go (default: <tmp>/beroea-checks)
 //   CHROMIUM   the browser to start (default: chromium)
 import { spawn } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -35,7 +35,7 @@ export function client() {
     const r = await fetch(`${BASE}/api/${path}`, {
       method,
       headers: { 'X-Beroea': '1', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(cookie ? { Cookie: `beroea_session=${cookie}` } : {}), ...headers },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || body instanceof Uint8Array ? body : JSON.stringify(body),
     });
     const set = /beroea_session=([^;]*)/.exec(r.headers.get('set-cookie') ?? '');
     if (set) cookie = set[1];
@@ -63,10 +63,11 @@ export async function browser(name, { cookie, now } = {}) {
   const dir = join(OUT, `profile-${name}-${process.pid}`);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  const port = 9300 + Math.floor(Math.random() * 600);
+  // The browser picks a free port and writes it into its profile. A number picked here could belong to the
+  // browser of another check, which would then click around in the wrong account.
   const proc = spawn(
     process.env.CHROMIUM ?? 'chromium',
-    ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--lang=de-DE', '--no-first-run', '--hide-scrollbars', 'about:blank'],
+    ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--lang=de-DE', '--no-first-run', '--hide-scrollbars', 'about:blank'],
     { stdio: 'ignore' },
   );
   process.on('exit', () => {
@@ -80,6 +81,7 @@ export async function browser(name, { cookie, now } = {}) {
   for (let i = 0; i < 60 && !target; i++) {
     await sleep(150);
     try {
+      const port = readFileSync(join(dir, 'DevToolsActivePort'), 'utf8').split('\n')[0];
       target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page');
     } catch {}
   }
@@ -134,9 +136,14 @@ export async function browser(name, { cookie, now } = {}) {
       return [r.x + r.width / 2, r.y + r.height / 2];
     })()`);
   const click = async (selector, text, { hold = 0, wait = 450 } = {}) => {
-    const p = await point(selector, text);
+    // A sheet may still be on its way in when the computer is busy, so the place has to be the same twice.
+    let p = await point(selector, text);
+    for (let i = 0, last; i < 30 && p && String(p) !== last; i++) {
+      last = String(p);
+      await sleep(60);
+      p = await point(selector, text);
+    }
     if (!p) throw new Error(`Nothing to click: ${selector} ${text ?? ''}`);
-    await sleep(60);
     const [x, y] = p;
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
@@ -166,6 +173,23 @@ export async function browser(name, { cookie, now } = {}) {
     },
     pretend,
     text: () => evaluate('document.body.innerText'),
+    /** Hands the page an upright photo, as if it had been chosen: a made-up portrait, or red above and blue below. */
+    photo: async (selector, file) => {
+      const src = file ? `data:image/jpeg;base64,${readFileSync(file, 'base64')}` : '';
+      await evaluate(`(async () => {
+        const c = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 });
+        const x = c.getContext('2d');
+        x.fillStyle = '#d02020'; x.fillRect(0, 0, 900, 600);
+        x.fillStyle = '#2040d0'; x.fillRect(0, 600, 900, 600);
+        if (${JSON.stringify(src)}) { const i = new Image(); i.src = ${JSON.stringify(src)}; await i.decode(); x.drawImage(i, 0, 0, 900, 900); x.drawImage(c, 0, 890, 900, 10, 0, 890, 900, 310); }
+        const files = new DataTransfer();
+        files.items.add(new File([await new Promise((r) => c.toBlob(r, 'image/png'))], 'photo.png', { type: 'image/png' }));
+        const input = document.querySelector(${JSON.stringify(selector)});
+        input.files = files.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+      await sleep(900);
+    },
     /** Screen size; below 1000 px wide the page is told it is a phone or tablet. */
     size: (width, height, mobile = width < 900) => {
       screen = { width, height, deviceScaleFactor: Number(process.env.SCALE ?? 1), mobile };

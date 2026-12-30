@@ -80,10 +80,4 @@
   .acts {
     margin-top: 16px;
   }
-  .acts > :global(*) {
-    flex: 1 1 auto;
-  }
-  .acts .main {
-    flex-grow: 3;
-  }
 </style>
