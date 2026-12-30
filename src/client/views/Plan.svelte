@@ -4,11 +4,13 @@
   import Printer from '@lucide/svelte/icons/printer';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
+  import { fly } from 'svelte/transition';
   import { bookName, BOOKS, daysOf, MONTHS } from '../../shared/plan.ts';
   import Count from '../components/Count.svelte';
   import DayRow from '../components/DayRow.svelte';
   import TwoYears from '../components/TwoYears.svelte';
   import { today } from '../lib/clock.svelte.ts';
+  import { motion } from '../lib/device.svelte.ts';
   import { openSheet, route } from '../lib/router.svelte.ts';
   import { monthLabel, planStart } from '../lib/schedule.svelte.ts';
   import { searchPlan } from '../lib/search.ts';
@@ -19,6 +21,15 @@
   // "/plan?month=5" comes from the overview on "Heute".
   const asked = route.search.get('month');
   let picked = $state(clamp(asked === null ? today().month : Number(asked) || 0));
+  /** 1 when the month shown lies after the one before it: it comes from the right then. */
+  let way = $state(1);
+  function show(month: number) {
+    if (month === picked) return;
+    way = month > picked ? 1 : -1;
+    picked = month;
+  }
+  const come = () => ({ x: way * 28, duration: motion() ? 340 : 0, delay: motion() ? 70 : 0 });
+  const leave = () => ({ x: way * -28, duration: motion() ? 150 : 0 });
   let onlyOpen = $state(false);
   let searching = $state(false);
   let query = $state('');
@@ -86,21 +97,25 @@
 {:else}
   <div class="cols">
     <div class="all">
-      <section class="card overview"><TwoYears days={store.done} skipped={store.prefs.startMonth} {picked} pick={(m) => (picked = m)} /></section>
+      <section class="card overview"><TwoYears days={store.done} skipped={store.prefs.startMonth} {picked} pick={show} /></section>
       <a class="link" href="/plan/print"><Printer />Plan zum Ausdrucken</a>
     </div>
     <section class="card month">
       <header>
-        <h2>{monthLabel(planStart() + picked)}<small>{MONTHS[picked].theme}</small></h2>
+        <h2 class="turn">
+          {#key picked}<span in:fly={come()} out:fly={leave()}>{monthLabel(planStart() + picked)}<small>{MONTHS[picked].theme}</small></span>{/key}
+        </h2>
         <span class="steps">
           <span class="nb"><Count value={read} /> von 15</span>
-          <button class="icon" aria-label="Monat zurück" disabled={picked === 0} onclick={() => picked--}><ChevronLeft /></button>
-          <button class="icon" aria-label="Monat vor" disabled={picked === 23} onclick={() => picked++}><ChevronRight /></button>
+          <button class="icon" aria-label="Monat zurück" disabled={picked === 0} onclick={() => show(picked - 1)}><ChevronLeft /></button>
+          <button class="icon" aria-label="Monat vor" disabled={picked === 23} onclick={() => show(picked + 1)}><ChevronRight /></button>
         </span>
       </header>
-      {#key picked}
-        <ul class="list">{#each days as d (d.id)}<DayRow day={d} />{/each}</ul>
-      {/key}
+      <div class="turn">
+        {#key picked}
+          <ul in:fly={come()} out:fly={leave()}>{#each daysOf(picked) as d (d.id)}<DayRow day={d} />{/each}</ul>
+        {/key}
+      </div>
       <div class="own">
         <div>Ab dem 16. eigenes Lesen<small>{picked === t.month && store.book ? `${store.book.title}, ${store.book.read} von ${store.book.total} gelesen` : 'Oder Zeit, um Offenes nachzuholen'}</small></div>
         {#if picked === t.month}<button class="btn tight" onclick={() => openSheet({ kind: 'own' })}>{store.book ? 'Ändern' : 'Aussuchen'}</button>{/if}
@@ -190,14 +205,13 @@
     opacity: 0.3;
     cursor: default;
   }
-  .list {
-    animation: arrive 0.28s var(--out);
+  /* The month that leaves and the one that comes lie on top of each other for a moment. */
+  .turn {
+    display: grid;
+    overflow: clip;
   }
-  @keyframes arrive {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
+  .turn > * {
+    grid-area: 1 / 1;
   }
   h2 small,
   .own small {

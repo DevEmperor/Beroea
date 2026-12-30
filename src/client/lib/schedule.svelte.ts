@@ -13,6 +13,11 @@ export const setPlanStart = (start: number) => void (plan.start = start);
 
 /** "Januar 2027" for a month counted as in shared/plan.ts */
 export const monthLabel = (n: number): string => `${MONTH_NAMES[monthFrom(n).m - 1]} ${monthFrom(n).year}`;
+/** A month as a choice in a list with three columns, under the heading of its year. */
+export const monthOption = (n: number, value = n) => {
+  const { year, m } = monthFrom(n);
+  return { value, label: monthLabel(n), short: MONTH_NAMES[m - 1].slice(0, 3), group: String(year), at: (m - 1) % 3 };
+};
 /** Name of a month of the plan (0–23): "Januar" */
 export const monthName = (month: number, start = plan.start): string => MONTH_NAMES[monthFrom(start + month).m - 1];
 /** "5. Januar 2027" */

@@ -388,14 +388,14 @@ select:focus-visible {
   border-radius: 13px;
 }
 /* A long explanation next to a wide field: the field moves below on a narrow screen. */
-.set:has(select) {
+.set.choose {
   flex-wrap: wrap;
   row-gap: 8px;
 }
-.set:has(select) > :first-child {
+.set.choose > :first-child {
   flex: 1 1 var(--words, 118px);
 }
-.set :where(input[type='time'], select) {
+.set select {
   width: auto;
   max-width: 100%;
   min-height: 44px;

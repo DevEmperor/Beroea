@@ -62,14 +62,22 @@ await step('beginning of the plan', async () => {
   await sees('and explained', a, 'Kein Spam');
   await a.key('Escape', 'Escape', 27);
   await a.click('button.set', 'Festlegen, wann dein Plan beginnt');
-  const begin = (n) => a.evaluate(`(() => { const s = document.querySelector('#plan select'); s.value = '${n}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-  await begin(2027 * 12 + 1);
+  const begin = async (month) => {
+    await a.click('#plan .choice');
+    await a.click(`#plan [role=option][aria-label="${month}"]`);
+  };
+  await begin('Februar 2027');
+  check('the list closes after choosing', !(await a.evaluate(`!!document.querySelector('.choices:popover-open')`)));
   await sees('the plan can begin in February', a, 'Januar 2029');
   await a.click('nav a', 'Heute');
   await sees('with the ninth reading', a, '1. Mose 22–24');
   await a.go('/einstellungen#plan', 900);
   check('old addresses lead to the new ones', (await a.evaluate('location.pathname + location.hash')) === '/settings#plan');
-  await begin(2027 * 12);
+  // The same with the keyboard: one to the left of February.
+  await a.evaluate(`document.querySelector('#plan .choice').focus()`);
+  await a.key('ArrowDown', 'ArrowDown', 40);
+  await a.key('ArrowLeft', 'ArrowLeft', 37);
+  await a.key('Enter', 'Enter', 13);
   await a.click('nav a', 'Heute');
   await sees('and in January again', a, 'Hiob 1–5');
 });

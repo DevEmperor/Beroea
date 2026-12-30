@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 – 2026-12-30
+
+- Menus have a look of their own instead of the one of the system. Months stand side by side under their year, the time of the reminder is chosen in quarters of an hour. They work with the keyboard as well.
+- In the plan the frame glides from one month to the next, and the readings follow from the side the month lies on.
+
 ## 1.1.1 – 2026-12-30
 
 - The section about Beröa in the settings says who made it.

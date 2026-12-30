@@ -6,6 +6,7 @@
   import type { Prefs } from '../../shared/types.ts';
   import NotifySettings from '../components/NotifySettings.svelte';
   import Segmented from '../components/Segmented.svelte';
+  import Select from '../components/Select.svelte';
   import Swatches from '../components/Swatches.svelte';
   import Switch from '../components/Switch.svelte';
   import { api, errorText } from '../lib/api.ts';
@@ -14,7 +15,7 @@
   import { endpoint, install, isIos, openInstall } from '../lib/push.svelte.ts';
   import { navigate, openSheet, route } from '../lib/router.svelte.ts';
   import { today } from '../lib/clock.svelte.ts';
-  import { dayDate, monthLabel, startChoices } from '../lib/schedule.svelte.ts';
+  import { dayDate, monthLabel, monthOption, startChoices } from '../lib/schedule.svelte.ts';
   import { store } from '../lib/store.svelte.ts';
   import { toast } from '../lib/toasts.svelte.ts';
   import { update } from '../lib/update.svelte.ts';
@@ -82,15 +83,17 @@
 
     <section class="card" id="plan">
       <header><h2>Dein Plan</h2></header>
-      <label class="set" style:--words="190px"><span>Beginnt im<small>Er dauert zwei Jahre, bis {monthLabel(prefs.start + 23)}</small></span>
-        <select value={prefs.start} onchange={(e) => store.setStart(Number(e.currentTarget.value))}>
-          {#each startChoices(prefs.start) as n (n)}<option value={n}>{monthLabel(n)}</option>{/each}
-        </select></label>
+      <div class="set choose" style:--words="190px"><span>Beginnt im<small>Er dauert zwei Jahre, bis {monthLabel(prefs.start + 23)}</small></span>
+        <Select label="Beginn des Plans" columns={3} options={startChoices(prefs.start).map((n) => monthOption(n))} value={prefs.start} change={(n) => store.setStart(n)} /></div>
       {#if today().month > 0}
-        <label class="set" style:--words="190px"><span>Offenes zählt ab<small>Was davor liegt, musst du nicht nachholen</small></span>
-          <select value={prefs.startMonth} onchange={(e) => store.setPrefs({ startMonth: Number(e.currentTarget.value) })}>
-            {#each MONTHS.slice(0, Math.max(today().month, prefs.startMonth) + 1) as m (m.id)}<option value={m.id}>{monthLabel(prefs.start + m.id)}</option>{/each}
-          </select></label>
+        <div class="set choose" style:--words="190px"><span>Offenes zählt ab<small>Was davor liegt, musst du nicht nachholen</small></span>
+          <Select
+            label="Offenes zählt ab"
+            columns={3}
+            options={MONTHS.slice(0, Math.max(today().month, prefs.startMonth) + 1).map((m) => monthOption(prefs.start + m.id, m.id))}
+            value={prefs.startMonth}
+            change={(startMonth) => store.setPrefs({ startMonth })}
+          /></div>
       {/if}
     </section>
 
@@ -104,15 +107,11 @@
         </div>
       </div>
       {#if prefs.tool === 'bibleserver'}
-        <label class="set"><span>Übersetzung{#if isPartial(prefs)}<small>Was es darin noch nicht gibt, öffnet sich in Luther 2017</small>{/if}</span>
-          <select value={prefs.bibleserver} onchange={(e) => store.setPrefs({ bibleserver: e.currentTarget.value })}>
-            {#each Object.entries(BIBLESERVER) as [id, n] (id)}<option value={id}>{n}</option>{/each}
-          </select></label>
+        <div class="set choose"><span>Übersetzung{#if isPartial(prefs)}<small>Was es darin noch nicht gibt, öffnet sich in Luther 2017</small>{/if}</span>
+          <Select label="Übersetzung" options={Object.entries(BIBLESERVER).map(([value, label]) => ({ value, label }))} value={prefs.bibleserver} change={(bibleserver) => store.setPrefs({ bibleserver })} /></div>
       {:else if prefs.tool === 'youversion'}
-        <label class="set"><span>Übersetzung{#if isPartial(prefs)}<small>Was es darin noch nicht gibt, öffnet sich in Hoffnung für alle</small>{/if}</span>
-          <select value={prefs.youversion} onchange={(e) => store.setPrefs({ youversion: e.currentTarget.value })}>
-            {#each Object.entries(YOUVERSION) as [id, n] (id)}<option value={id}>{n[1]}</option>{/each}
-          </select></label>
+        <div class="set choose"><span>Übersetzung{#if isPartial(prefs)}<small>Was es darin noch nicht gibt, öffnet sich in Hoffnung für alle</small>{/if}</span>
+          <Select label="Übersetzung" options={Object.entries(YOUVERSION).map(([value, n]) => ({ value, label: n[1] }))} value={prefs.youversion} change={(youversion) => store.setPrefs({ youversion })} /></div>
       {/if}
     </section>
 

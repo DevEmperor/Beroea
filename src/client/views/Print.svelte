@@ -2,9 +2,10 @@
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import Printer from '@lucide/svelte/icons/printer';
   import { daysOf } from '../../shared/plan.ts';
+  import Select from '../components/Select.svelte';
   import Switch from '../components/Switch.svelte';
   import { back } from '../lib/router.svelte.ts';
-  import { monthLabel, monthName, planStart, planYears, setPlanStart, startChoices } from '../lib/schedule.svelte.ts';
+  import { monthName, monthOption, planStart, planYears, setPlanStart, startChoices } from '../lib/schedule.svelte.ts';
   import { store } from '../lib/store.svelte.ts';
 
   /** The whole plan on two sheets of A4, one for each year. */
@@ -19,10 +20,7 @@
   </div>
   <p class="soft">Der ganze Plan auf zwei Seiten. Im Druckfenster kannst du ihn auch als PDF speichern.</p>
   {#if store.phase === 'guest'}
-    <label class="begin"><span>Beginnt im</span>
-      <select value={planStart()} onchange={(e) => setPlanStart(Number(e.currentTarget.value))}>
-        {#each startChoices(planStart()) as n (n)}<option value={n}>{monthLabel(n)}</option>{/each}
-      </select></label>
+    <div class="begin"><span>Beginnt im</span><Select label="Beginn des Plans" columns={3} options={startChoices(planStart()).map((n) => monthOption(n))} value={planStart()} change={setPlanStart} /></div>
   {/if}
   {#if store.done.size}<div class="opt"><Switch on={marked} change={(v) => (marked = v)}>Gelesenes ankreuzen</Switch></div>{/if}
 </div>
@@ -59,11 +57,9 @@
     align-items: center;
     gap: 12px;
     margin-top: 14px;
-    font-weight: 600;
   }
-  .begin select {
-    width: auto;
-    font-weight: 400;
+  .begin > span {
+    font-weight: 600;
   }
   .opt {
     max-width: 380px;

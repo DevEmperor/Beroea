@@ -20,6 +20,22 @@
 
   let now = $derived(numbered ? -1 : today().month + planStart() - start);
   const label = (m: number) => (numbered ? `${m + 1}. Monat` : monthName(m, start));
+  // The frame around the chosen month glides from one to the next.
+  let box = $state<HTMLDivElement>();
+  let width = $state(0);
+  let frame = $state<{ x: number; y: number; w: number; h: number } | null>(null);
+  let glides = $state(false);
+  /** Not kept in the state, so that the effect does not depend on what it writes. */
+  let last = { picked: -1, width: 0 };
+  $effect(() => {
+    const el = pick && picked !== undefined ? box?.querySelector<HTMLElement>(`[data-m="${picked}"]`) : null;
+    if (!el || !width) return void (frame = null);
+    // At its place at once when it appears or the page changes its width.
+    glides = last.picked >= 0 && last.width === width;
+    last = { picked: picked!, width };
+    frame = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
+  });
+
   let read = $derived(Array.from({ length: 24 }, (_, m) => daysOf(m).filter((d) => days.has(d.id)).length));
 </script>
 
@@ -28,7 +44,8 @@
   <span class="bar"><i style:--part={read[m] / 15}></i></span>
 {/snippet}
 
-<div class="years" style:--shape={color}>
+<div class="years" style:--shape={color} bind:this={box} bind:clientWidth={width}>
+  {#if frame}<i class={['frame', { glides }]} style:translate="{frame.x}px {frame.y}px" style:width="{frame.w}px" style:height="{frame.h}px"></i>{/if}
   {#each planYears(start) as y (y.from)}
     {const sum = $derived(read.slice(y.from, y.from + 12).reduce((a, b) => a + b, 0))}
     <section>
@@ -38,7 +55,7 @@
           {const looks = $derived(['m', { full: read[m] === 15, now: m === now, out: m < skipped && !read[m] }])}
           {const words = $derived(`${label(m)}, ${read[m]} von 15 Lesungen${m === now ? ', jetzt' : ''}`)}
           {#if pick}
-            <button type="button" class={looks} aria-label={words} aria-pressed={picked === m} onclick={() => pick(m)}>{@render field(m)}</button>
+            <button type="button" data-m={m} class={looks} aria-label={words} aria-pressed={picked === m} onclick={() => pick(m)}>{@render field(m)}</button>
           {:else}
             <span class={looks} role="img" aria-label={words}>{@render field(m)}</span>
           {/if}
@@ -51,6 +68,7 @@
 <style>
   .years {
     container-type: inline-size;
+    position: relative;
     display: grid;
     gap: 18px;
   }
@@ -73,7 +91,6 @@
     gap: 6px;
   }
   .m {
-    position: relative;
     display: grid;
     align-content: center;
     gap: 7px;
@@ -86,6 +103,25 @@
       background-color 0.25s,
       box-shadow 0.25s,
       transform 0.2s var(--out);
+  }
+  /* Between the fields and what stands in them. */
+  .frame {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    border-radius: 11px;
+    background: var(--accent-wash);
+    box-shadow: inset 0 0 0 2px var(--accent-text);
+    pointer-events: none;
+  }
+  .frame.glides {
+    transition: translate 0.42s cubic-bezier(0.3, 1.1, 0.4, 1);
+  }
+  .name,
+  .bar {
+    position: relative;
+    z-index: 2;
   }
   .name {
     font-size: 15px;
@@ -121,10 +157,6 @@
   }
   button:active {
     transform: scale(0.95);
-  }
-  button[aria-pressed='true'] {
-    background: var(--accent-wash);
-    box-shadow: inset 0 0 0 2px var(--accent-text);
   }
   button[aria-pressed='true'] .name {
     color: var(--ink);
