@@ -1,21 +1,13 @@
 <script lang="ts">
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { bookName, BOOKS, CHAPTERS, DAYS, MONTH_NAMES, WPM } from '../../shared/plan.ts';
+  import Shelf from '../components/Shelf.svelte';
   import { today } from '../lib/clock.svelte.ts';
   import { duration, list } from '../lib/format.ts';
   import { chaptersOf } from '../lib/progress.ts';
+  import { openSheet } from '../lib/router.svelte.ts';
   import { dueFor, store } from '../lib/store.svelte.ts';
-
-  const PARTS: [string, number, number][] = [
-    ['Mose', 0, 5],
-    ['Geschichte', 5, 17],
-    ['Weisheit und Lieder', 17, 22],
-    ['Propheten', 22, 39],
-    ['Evangelien und Apostel\u00adgeschichte', 39, 44],
-    ['Briefe und Offenbarung', 44, 66],
-  ];
 
   let t = $derived(today());
   let chapters = $derived(chaptersOf(store.done));
@@ -60,28 +52,7 @@
   let firstKey = $derived([...byDate.keys(), t.key].sort()[0].slice(0, 7));
   let isNow = $derived(shown.y === t.year && shown.m === t.m);
   let readThere = $derived([...byDate.keys()].filter((k) => k.startsWith(`${shown.y}-${pad(shown.m)}`)).length);
-
-  /** One bar per chapter, with a gap in between as long as there is room for one. */
-  const strip = (first: number, n: number, on: boolean) => {
-    const w = 100 / n - (n > 60 ? 0 : 0.5);
-    let d = '';
-    for (let i = 0; i < n; i++) if (chapters.has(first + i) === on) d += `M${((i * 100) / n).toFixed(2)} 0h${w.toFixed(2)}v14h-${w.toFixed(2)}z`;
-    return d;
-  };
-  const count = (first: number, n: number) => {
-    let sum = 0;
-    for (let i = 0; i < n; i++) if (chapters.has(first + i)) sum++;
-    return sum;
-  };
-  /** All open on a large screen, on a phone that would be a very long list. */
-  let opened = $state(matchMedia('(min-width: 1000px)').matches ? PARTS.map((p) => p[0]) : []);
 </script>
-
-{#snippet bar(first: number, n: number)}
-  <svg viewBox="0 0 100 14" preserveAspectRatio="none" role="img" aria-label="{count(first, n)} von {n} Kapiteln">
-    <path class="off" d={strip(first, n, false)} /><path class="on" d={strip(first, n, true)} />
-  </svg>
-{/snippet}
 
 <h1 class="vh" tabindex="-1">Rückblick</h1>
 {#if !store.done.size}
@@ -92,33 +63,11 @@
   </p>
 {/if}
 
+<section class="card">
+  <header><h2>Dein Bücherregal<small>Was du gelesen hast, bekommt Farbe. Tippe auf ein Buch, um seine Kapitel zu sehen.</small></h2></header>
+  <Shelf {chapters} pick={(book) => openSheet({ kind: 'book', book })} />
+</section>
 <div class="cols">
-  <section class="card books">
-    <header><h2>Durch die ganze Bibel</h2></header>
-    {#each PARTS as [name, from, to] (name)}
-      {const first = $derived(BOOKS[from].start)}
-      {const n = $derived(BOOKS[to - 1].start + BOOKS[to - 1].words.length - first)}
-      {const open = $derived(opened.includes(name))}
-      <div class={['part', { open }]}>
-        <button aria-expanded={open} onclick={() => (opened = open ? opened.filter((x) => x !== name) : [...opened, name])}>
-          <h3>{name}</h3>
-          <span class="soft nb">{count(first, n)} von {n}</span>
-          <span class="chev"><ChevronDown /></span>
-          {@render bar(first, n)}
-        </button>
-        <div class="fold">
-          <div inert={!open}><ul>
-            {#each BOOKS.slice(from, to) as b, i (b.code)}
-              <li>
-                <span class={{ full: count(b.start, b.words.length) === b.words.length }}>{bookName(from + i)}</span>
-                {@render bar(b.start, b.words.length)}
-              </li>
-            {/each}
-          </ul></div>
-        </div>
-      </div>
-    {/each}
-  </section>
   <div>
     <section class="card">
       <header class="months">
@@ -140,6 +89,8 @@
       </div>
       <p class="soft calnote">{readThere === 0 ? 'In diesem Monat ist noch nichts gelesen' : `An ${readThere === 1 ? 'einem Tag' : `${readThere} Tagen`} gelesen, je kräftiger die Farbe, desto länger`}</p>
     </section>
+  </div>
+  <div>
     <section class="card">
       <header><h2>In Zahlen</h2></header>
       <dl>
@@ -160,83 +111,15 @@
     line-height: 1.2;
     margin: 2px 0 24px;
     max-width: 24em;
-    text-wrap: pretty;
+    text-wrap: balance;
   }
-  .part {
-    border-top: 1px solid var(--line);
-  }
-  header + .part {
-    border-top: 0;
-  }
-  .part > button {
-    width: 100%;
-    display: grid;
-    grid-template-columns: 1fr auto auto;
-    align-items: center;
-    gap: 7px 10px;
-    padding: 12px 18px 15px;
-  }
-  .part > button:focus-visible {
-    outline-offset: -4px;
-    border-radius: 16px;
-  }
-  .part > button > :global(svg:last-child) {
-    grid-column: 1 / -1;
-  }
-  .books h3 {
-    font-weight: 600;
-  }
-  .chev {
-    display: grid;
-    color: var(--soft);
-    transition: transform 0.38s var(--out);
-  }
-  .open .chev {
-    transform: rotate(180deg);
-  }
-  .fold {
-    display: grid;
-    grid-template-rows: 0fr;
-    transition: grid-template-rows 0.38s var(--out);
-  }
-  .open .fold {
-    grid-template-rows: 1fr;
-  }
-  .fold > div {
-    overflow: hidden;
-    visibility: hidden;
-    transition: visibility 0.38s;
-  }
-  .open .fold > div {
-    visibility: visible;
-  }
-  .books ul {
-    padding: 0 18px 12px;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-    column-gap: 34px;
-  }
-  .books li {
-    display: grid;
-    grid-template-columns: 9.4em 1fr;
-    gap: 12px;
-    align-items: center;
-    min-height: 33px;
-  }
-  .books :global(svg[preserveAspectRatio]) {
-    width: 100%;
-    height: 14px;
+  h2 small {
     display: block;
-  }
-  .off {
-    fill: var(--line);
-  }
-  .on {
-    fill: var(--accent-shape);
-  }
-  .full {
-    color: var(--accent-text);
-    font-weight: 620;
+    margin-top: 2px;
+    color: var(--soft);
+    font-weight: 400;
+    font-size: 15px;
+    line-height: 1.4;
   }
   header.months {
     align-items: center;
@@ -305,5 +188,11 @@
   }
   .cols {
     align-items: start;
+  }
+  /* The calendar is just as wide as the narrow column. */
+  @media (min-width: 1000px) {
+    .cols > :first-child {
+      order: 1;
+    }
   }
 </style>

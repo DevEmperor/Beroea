@@ -1,9 +1,11 @@
 <script lang="ts">
   import Pencil from '@lucide/svelte/icons/pencil';
   import UserPlus from '@lucide/svelte/icons/user-plus';
+  import { daysOf } from '../../shared/plan.ts';
   import type { Member } from '../../shared/types.ts';
   import { unpackDays } from '../../shared/types.ts';
   import Avatar from '../components/Avatar.svelte';
+  import Climb from '../components/Climb.svelte';
   import JoinByLink from '../components/JoinByLink.svelte';
   import Cells from '../components/Cells.svelte';
   import NotifySettings from '../components/NotifySettings.svelte';
@@ -29,7 +31,7 @@
   );
   /** Who has done today's reading, in one sentence. */
   let summary = $derived.by(() => {
-    if (!day) return '';
+    if (!day || members.length < 2) return '';
     const read = members.filter((m) => (m.id === me.id ? store.done : unpackDays(m.bits)).has(day.id));
     const mine = read.some((m) => m.id === me.id);
     if (!read.length) return `${day.title} ist heute noch bei allen offen`;
@@ -43,6 +45,17 @@
   let leader = $derived(members.find((m) => m.role === 'owner' && m.id !== me.id && m.start !== null && m.start !== store.prefs.start));
   let apart = $derived(leader && !store.prefs.hints.includes('apart') ? { name: leader.name, start: leader.start! } : null);
   const inPlan = (month: number) => Math.min(23, Math.max(0, month));
+
+  /** Everyone on the way through their month. Whoever does not show their progress is not on it. */
+  let climbers = $derived(
+    members
+      .filter((m) => m.share || m.id === me.id)
+      .map((m) => {
+        const days = m.id === me.id ? store.done : unpackDays(m.bits);
+        return { m, me: m.id === me.id, n: daysOf(inPlan(todayOf(m).month)).filter((d) => days.has(d.id)).length };
+      }),
+  );
+  let due = $derived(today().month < 0 || today().month > 23 ? 0 : Math.min(15, today().d));
 
   function status(m: Member): string {
     const r = readingOf(m);
@@ -63,18 +76,18 @@
   <div class="acts"><button class="btn main" onclick={() => openSheet({ kind: 'new-group' })}><UserPlus />Gruppe anlegen</button></div>
   <JoinByLink />
 {:else}
-  <div class="head">
-    <h1 tabindex="-1">{group.name}</h1>
-    <button class="icon end" aria-label="Gruppe verwalten" onclick={() => openSheet({ kind: 'group', group: group.id })}><Pencil /></button>
-  </div>
-  {#if store.groups.length > 1}
-    <div class="switch"><Segmented label="Gruppe" options={store.groups.map((g) => [g.id, g.name])} value={group.id} change={(id) => ((picked = id), sessionStorage.setItem('beroea.group', id))} /></div>
-  {/if}
+  <Climb people={climbers} today={due} pick={(id) => openSheet({ kind: 'member', group: group.id, user: id })}>
+    <div class="head">
+      <h1 tabindex="-1">{group.name}</h1>
+      <button class="icon end" aria-label="Gruppe verwalten" onclick={() => openSheet({ kind: 'group', group: group.id })}><Pencil /></button>
+    </div>
+    {#if store.groups.length > 1}
+      <div class="switch"><Segmented label="Gruppe" options={store.groups.map((g) => [g.id, g.name])} value={group.id} change={(id) => ((picked = id), sessionStorage.setItem('beroea.group', id))} /></div>
+    {/if}
+    <p class="lead">{summary || `Der Weg durch den ${monthName(inPlan(today().month))} hat 15 Lesungen`}</p>
+  </Climb>
   <div class="cols">
     <div>
-      {#if day && members.length > 1}
-        <p class="lead">{summary}</p>
-      {/if}
       {#if apart}
         <section class="apart">
           <p>{apart.name} {apart.start > store.prefs.start ? 'beginnt erst' : 'beginnt schon'} im {monthLabel(apart.start)}, dein Plan im {monthLabel(store.prefs.start)}. Wenn du deinen angleichst, lest ihr jeden Tag dasselbe.</p>
@@ -133,7 +146,19 @@
   }
   .head {
     flex-wrap: nowrap;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
+  }
+  .head h1 {
+    font-size: clamp(38px, 10.5vw, 58px);
+    line-height: 1;
+  }
+  .head .icon {
+    margin-inline-start: 2px;
+  }
+  .head + .lead,
+  .switch + .lead {
+    margin: 0;
+    line-height: 1.35;
   }
   .more {
     display: flex;
@@ -151,10 +176,15 @@
     place-items: center;
     color: var(--accent-text);
   }
+  /* Many groups, or long names: the row moves sideways. */
   .switch {
-    margin-bottom: 16px;
+    margin: 12px -20px 11px;
+    padding-inline: 20px;
     overflow-x: auto;
     scrollbar-width: none;
+  }
+  .switch :global(.seg) {
+    max-width: none;
   }
   h1 {
     overflow-wrap: anywhere;

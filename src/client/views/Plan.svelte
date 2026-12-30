@@ -4,15 +4,18 @@
   import Printer from '@lucide/svelte/icons/printer';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
+  import { tick } from 'svelte';
   import { fly } from 'svelte/transition';
   import { bookName, BOOKS, daysOf, MONTHS } from '../../shared/plan.ts';
   import Count from '../components/Count.svelte';
   import DayRow from '../components/DayRow.svelte';
+  import Scene from '../components/Scene.svelte';
   import TwoYears from '../components/TwoYears.svelte';
   import { today } from '../lib/clock.svelte.ts';
   import { motion } from '../lib/device.svelte.ts';
   import { openSheet, route } from '../lib/router.svelte.ts';
-  import { monthLabel, planStart } from '../lib/schedule.svelte.ts';
+  import { word } from '../lib/format.ts';
+  import { monthLabel, monthName, planStart } from '../lib/schedule.svelte.ts';
   import { searchPlan } from '../lib/search.ts';
   import { openBefore, openThisMonth, store } from '../lib/store.svelte.ts';
 
@@ -28,6 +31,14 @@
     way = month > picked ? 1 : -1;
     picked = month;
   }
+  let sheet = $state<HTMLElement>();
+  /** A tap on a month in the overview. On a phone its readings lie further down, so the page moves there. */
+  async function jump(month: number) {
+    show(month);
+    await tick();
+    const y = sheet?.getBoundingClientRect().top ?? 0;
+    if (y > innerHeight * 0.5) scrollBy({ top: y - 78, behavior: motion() ? 'smooth' : 'auto' });
+  }
   const come = () => ({ x: way * 28, duration: motion() ? 340 : 0, delay: motion() ? 70 : 0 });
   const leave = () => ({ x: way * -28, duration: motion() ? 150 : 0 });
   let onlyOpen = $state(false);
@@ -37,6 +48,14 @@
 
   let days = $derived(daysOf(picked));
   let read = $derived(days.filter((d) => store.done.has(d.id)).length);
+  /** A month shows its picture once it has been read, and the current one as on "Heute". */
+  let pictured = $derived(read === 15 || picked === clamp(t.month));
+  /** The last one stays while its place closes. */
+  let framed = $state(0);
+  let about = $state.raw<{ text: string; ref: string } | null>(null);
+  $effect.pre(() => {
+    if (pictured) framed = picked;
+  });
   let hits = $derived(query.trim() ? searchPlan(query) : null);
   /** Everything left open, month by month. What is ticked here stays until the list is closed. */
   let kept = $state<number[]>([]);
@@ -97,13 +116,16 @@
 {:else}
   <div class="cols">
     <div class="all">
-      <section class="card overview"><TwoYears days={store.done} skipped={store.prefs.startMonth} {picked} pick={show} /></section>
+      <section class="card overview"><TwoYears days={store.done} skipped={store.prefs.startMonth} {picked} pick={jump} /></section>
       <a class="link" href="/plan/print"><Printer />Plan zum Ausdrucken</a>
     </div>
-    <section class="card month">
+    <section class="card month" bind:this={sheet}>
+      <div class={['banner', { shown: pictured }]}>
+        <div>{#if pictured || about}<div class="pic"><Scene month={framed} onshow={(p) => (about = p.scene)} />{#if about}<p data-ground="--t0">{about.text}, {about.ref}</p>{/if}</div>{/if}</div>
+      </div>
       <header>
         <h2 class="turn">
-          {#key picked}<span in:fly={come()} out:fly={leave()}>{monthLabel(planStart() + picked)}<small>{MONTHS[picked].theme}</small></span>{/key}
+          {#key picked}<span in:fly={come()} out:fly={leave()}>{monthLabel(planStart() + picked)}<small>{MONTHS[picked].theme}</small><small class="mini">{read} von 15</small></span>{/key}
         </h2>
         <span class="steps">
           <span class="nb"><Count value={read} /> von 15</span>
@@ -120,6 +142,9 @@
         <div>Ab dem 16. eigenes Lesen<small>{picked === t.month && store.book ? `${store.book.title}, ${store.book.read} von ${store.book.total} gelesen` : 'Oder Zeit, um Offenes nachzuholen'}</small></div>
         {#if picked === t.month}<button class="btn tight" onclick={() => openSheet({ kind: 'own' })}>{store.book ? 'Ändern' : 'Aussuchen'}</button>{/if}
       </div>
+      {#if read && !pictured}
+        <p class="about">{read === 14 ? 'Noch eine Lesung' : `Noch ${word(15 - read)} Lesungen`}, dann bekommt der {monthName(picked)} sein Bild</p>
+      {/if}
     </section>
   </div>
 {/if}
@@ -188,6 +213,38 @@
   .all .link {
     margin: 0 0 18px;
   }
+  /* The picture opens above the readings and closes again for a month that has none yet. */
+  .banner {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.42s var(--out);
+  }
+  .banner.shown {
+    grid-template-rows: 1fr;
+  }
+  .banner > div {
+    overflow: hidden;
+  }
+  .pic {
+    position: relative;
+    height: clamp(150px, 44vw, 210px);
+  }
+  .pic p {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 34px 18px 11px;
+    background: linear-gradient(transparent, color-mix(in srgb, var(--t0) 88%, transparent) 76%);
+    color: #fff;
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  .about {
+    padding: 11px 18px 14px;
+    border-top: 1px solid var(--line);
+    color: var(--soft);
+    font-size: 15px;
+    background: var(--raise);
+  }
   .month header {
     align-items: center;
     border-bottom: 1px solid var(--line);
@@ -200,6 +257,21 @@
   }
   .steps .nb {
     margin-inline-end: 8px;
+  }
+  .steps {
+    flex: none;
+  }
+  .mini {
+    display: none;
+  }
+  /* The smallest phones have no room for the count beside the name of the month. */
+  @media (max-width: 359px) {
+    .steps .nb {
+      display: none;
+    }
+    h2 .mini {
+      display: block;
+    }
   }
   .steps button[disabled] {
     opacity: 0.3;

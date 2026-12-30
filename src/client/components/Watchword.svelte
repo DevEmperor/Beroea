@@ -32,31 +32,49 @@
 </script>
 
 {#if verses}
-  <section class="card">
-    <header><h2>Die Losungen</h2></header>
-    <div class="pad">
-      <blockquote>{verses[0]}<cite>{verses[1]}</cite></blockquote>
-      <blockquote>{verses[2]}<cite>{verses[3]}</cite></blockquote>
-      <p class="source">
-        <a href="https://www.herrnhuter.de" target="_blank" rel="noopener noreferrer">© Evangelische Brüder-Unität – Herrnhuter Brüdergemeine</a>.
-        <a href="https://www.losungen.de" target="_blank" rel="noopener noreferrer">Weitere Informationen finden Sie hier</a>
-      </p>
-    </div>
+  <section class="words">
+    <h2>Die Losungen</h2>
+    <blockquote>{verses[0]}<cite>{verses[1]}</cite></blockquote>
+    <blockquote>{verses[2]}<cite>{verses[3]}</cite></blockquote>
+    <p class="source">
+      <a href="https://www.herrnhuter.de" target="_blank" rel="noopener noreferrer">© Evangelische Brüder-Unität – Herrnhuter Brüdergemeine</a>.
+      <a href="https://www.losungen.de" target="_blank" rel="noopener noreferrer">Weitere Informationen finden Sie hier</a>
+    </p>
   </section>
 {/if}
 
 <style>
+  /* No card: the words of the day stand on the page itself, large enough to take them in in passing. */
+  .words {
+    padding: 14px 4px 30px;
+  }
+  h2 {
+    margin-bottom: 9px;
+  }
   blockquote {
-    line-height: 1.42;
-    margin-bottom: 13px;
+    font-size: 21px;
+    line-height: 1.24;
+    font-weight: 540;
+    font-stretch: 84%;
+    margin-bottom: 18px;
     text-wrap: pretty;
+  }
+  blockquote:first-of-type {
+    font-size: clamp(27px, 7.4vw, 31px);
+    line-height: 1.14;
+    font-weight: 620;
+    font-stretch: 80%;
+    text-wrap: balance;
   }
   cite {
     display: block;
     font-style: normal;
+    font-weight: 400;
+    font-stretch: 100%;
     color: var(--soft);
     font-size: 15px;
-    margin-top: 2px;
+    line-height: 1.4;
+    margin-top: 6px;
   }
   .source {
     font-size: 13.5px;

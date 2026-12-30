@@ -1,4 +1,5 @@
 import { accentVars, DEFAULT_COLOR, iconPath } from '../../shared/color.ts';
+import { toneVars } from '../../shared/tones.ts';
 
 /** Settings that belong to this device, not to the account. */
 interface Device {
@@ -33,7 +34,8 @@ export const isDark = () => (device.theme === 'auto' ? system.dark : device.them
 /** Whether things may move. */
 export const motion = () => device.motion ?? !system.calm;
 
-let accent = DEFAULT_COLOR;
+let accent = $state(DEFAULT_COLOR);
+export const accentColor = () => accent;
 /** The colour the page was opened with. Browsers read the icon for the home screen at that moment. */
 let opened: string | null = null;
 addEventListener('load', () => (opened = accent), { once: true });
@@ -44,8 +46,18 @@ export function apply() {
   const dark = isDark();
   root.dataset.theme = dark ? 'dark' : 'light';
   root.dataset.motion = motion() ? 'on' : 'off';
-  for (const [k, v] of Object.entries(accentVars(accent, dark))) root.style.setProperty(k, v);
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#141619' : '#eff0f2');
+  const tones = toneVars(accent, dark);
+  for (const [k, v] of Object.entries({ ...accentVars(accent, dark), ...tones })) root.style.setProperty(k, v);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', edge === null ? (dark ? '#141619' : '#eff0f2') : tones[`--t${edge}`]);
+}
+
+/** The tone of the picture that reaches the upper edge of the screen, null for the plain ground. */
+let edge: number | 'g' | null = null;
+/** The bar with the clock takes on the colour of what lies below it. */
+export function setEdge(tone: number | 'g' | null) {
+  if (tone === edge) return;
+  edge = tone;
+  apply();
 }
 
 /** The icon in the tab and on the home screen of an iPhone. The manifest gets its icons from the server. */

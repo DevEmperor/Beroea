@@ -1,11 +1,13 @@
 <script lang="ts">
   import { daysOf } from '../../shared/plan.ts';
   import { today } from '../lib/clock.svelte.ts';
+  import { accentColor, isDark } from '../lib/device.svelte.ts';
+  import { tile } from '../lib/pictures.svelte.ts';
   import { monthName, planStart, planYears } from '../lib/schedule.svelte.ts';
 
   /**
    * The whole plan at a glance: one field for each of the 24 months, with a bar that fills up with its 15
-   * readings. With `pick` the months are buttons,
+   * readings. A month that has been read shows its picture. With `pick` the months are buttons,
    * with `numbered` they have no names, because it is not known yet when the plan begins.
    */
   let {
@@ -40,12 +42,16 @@
 </script>
 
 {#snippet field(m: number)}
+  {#if read[m] === 15}
+    {const url = $derived(tile(m, color ?? accentColor(), isDark()))}
+    {#if url}<img src={url} alt="" draggable="false" decoding="async" />{/if}
+  {/if}
+  {#if m === now}<i class="ribbon"></i>{/if}
   <span class="name">{numbered ? m + 1 : monthName(m, start).slice(0, 3)}</span>
-  <span class="bar"><i style:--part={read[m] / 15}></i></span>
+  {#if read[m] < 15}<span class="bar"><i style:--part={read[m] / 15}></i></span>{/if}
 {/snippet}
 
 <div class="years" style:--shape={color} bind:this={box} bind:clientWidth={width}>
-  {#if frame}<i class={['frame', { glides }]} style:translate="{frame.x}px {frame.y}px" style:width="{frame.w}px" style:height="{frame.h}px"></i>{/if}
   {#each planYears(start) as y (y.from)}
     {const sum = $derived(read.slice(y.from, y.from + 12).reduce((a, b) => a + b, 0))}
     <section>
@@ -63,21 +69,23 @@
       </div>
     </section>
   {/each}
+  {#if frame}<i class={['frame', { glides }]} style:translate="{frame.x}px {frame.y}px" style:width="{frame.w}px" style:height="{frame.h}px"></i>{/if}
 </div>
 
 <style>
   .years {
     container-type: inline-size;
     position: relative;
+    isolation: isolate;
     display: grid;
-    gap: 18px;
+    gap: 20px;
   }
   h3 {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
     gap: 12px;
-    margin: 0 0 8px;
+    margin: 0 0 9px;
   }
   small {
     font-size: 15px;
@@ -87,44 +95,72 @@
   }
   .months {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
   }
   .m {
+    position: relative;
     display: grid;
-    align-content: center;
-    gap: 7px;
-    height: 50px;
-    padding: 0 8px;
-    border-radius: 11px;
+    align-content: end;
+    gap: 8px;
+    height: 68px;
+    padding: 0 10px 11px;
+    border-radius: 13px;
     background: var(--hush);
-    text-align: center;
+    overflow: hidden;
     transition:
       background-color 0.25s,
       box-shadow 0.25s,
       transform 0.2s var(--out);
   }
-  /* Between the fields and what stands in them. */
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    animation: come 0.5s ease-out;
+  }
+  @keyframes come {
+    from {
+      opacity: 0;
+      transform: scale(1.06);
+    }
+  }
+  /* Until its picture is drawn the field has the colour already. */
+  .full {
+    background: var(--shape, var(--accent-shape));
+  }
+  /* The name stands on the picture, so its lower part is darker. */
+  .full::after {
+    content: '';
+    position: absolute;
+    inset: 30% 0 0;
+    background: linear-gradient(transparent, rgb(10 8 14 / 0.72));
+  }
+  .full .name {
+    color: #fff;
+    font-weight: 660;
+  }
+  /* Only a ring, above the fields but below their names: it must never cover one on its way. */
   .frame {
     position: absolute;
+    z-index: 1;
     top: 0;
     left: 0;
-    z-index: 1;
-    border-radius: 11px;
-    background: var(--accent-wash);
-    box-shadow: inset 0 0 0 2px var(--accent-text);
+    border-radius: 13px;
+    box-shadow:
+      0 0 0 2px var(--paper),
+      0 0 0 4.5px var(--accent-text);
     pointer-events: none;
   }
   .frame.glides {
     transition: translate 0.42s cubic-bezier(0.3, 1.1, 0.4, 1);
   }
-  .name,
-  .bar {
+  .name {
     position: relative;
     z-index: 2;
-  }
-  .name {
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1;
     color: var(--soft);
     transition: color 0.25s;
@@ -143,12 +179,33 @@
     transform: translateX(calc((var(--part) - 1) * 104%));
     transition: transform 0.5s var(--out);
   }
-  .now .name {
+  .now:not(.full) .name {
     color: var(--ink);
     font-weight: 720;
   }
-  .full .name {
-    color: var(--ink);
+  /* The ribbon lies in the month that is being read. */
+  .ribbon {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    right: 11px;
+    width: 11px;
+    height: 28px;
+    background: linear-gradient(90deg, rgb(0 0 0 / 0.2), transparent 34%, rgb(255 255 255 / 0.2) 62%, rgb(0 0 0 / 0.12)), var(--shape, var(--accent-shape));
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  }
+  @container (max-width: 300px) {
+    .m {
+      padding-inline: 8px;
+    }
+    .ribbon {
+      right: 7px;
+      width: 9px;
+      height: 22px;
+    }
+  }
+  .full .ribbon {
+    background: linear-gradient(90deg, rgb(0 0 0 / 0.18), transparent 34%, transparent 62%, rgb(0 0 0 / 0.14)), #fff;
   }
   /* Before the month someone joined in: it is not expected of them. */
   .out {
@@ -156,26 +213,31 @@
     box-shadow: inset 0 0 0 1px var(--line);
   }
   button:active {
-    transform: scale(0.95);
+    transform: scale(0.96);
   }
-  button[aria-pressed='true'] .name {
+  button[aria-pressed='true']:not(.full) {
+    background: var(--accent-wash);
+  }
+  button[aria-pressed='true']:not(.full) .name {
     color: var(--ink);
   }
   @media (hover: hover) {
-    button:not([aria-pressed='true']):hover {
+    button:not([aria-pressed='true'], .full):hover {
       background: var(--line);
     }
-  }
-  /* The smallest phones: still wide enough for a finger. */
-  @container (max-width: 270px) {
-    .months {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+    img {
+      transition: transform 0.6s var(--out);
+    }
+    button:hover img {
+      transform: scale(1.05);
     }
   }
-  /* Wide enough for a whole year in one line. */
-  @container (min-width: 640px) {
+  @container (min-width: 560px) {
     .months {
-      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .m {
+      height: 74px;
     }
   }
 </style>

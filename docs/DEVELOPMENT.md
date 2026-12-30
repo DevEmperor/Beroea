@@ -7,6 +7,7 @@
 | `data/` | The plan (`plan.txt`), chapter lengths, videos, and the quiz, one file per month |
 | `src/shared/` | The plan as data and calendar, types shared by both sides |
 | `src/client/` | The app: Svelte 5, no router or state library |
+| `src/client/scenes/` | The pictures of the 24 months and the mountain of the group, as drawing instructions |
 | `src/worker/` | The API under `/api/*`: accounts, groups, sync, live channel, push, watchwords |
 | `src/sw.js` | Service worker: use without a connection, notifications |
 | `migrations/` | The database (D1) |
@@ -26,6 +27,14 @@ The page works on its own copy of everything. A tick counts at once, is kept in 
 ### The icon in someone's colour
 
 `scripts/build-icons.mjs` writes the icons as PNG files with a table of 256 colours and notes how much of the page edge is in each of them. For another colour the Worker replaces only that table (`src/worker/icons.ts`, addresses like `/icon/2060c9/192.png`). `/manifest.webmanifest` always has the same address, because Chrome may stop updating an installed app when it moves. The server fills in the icons in the colour of the person signed in.
+
+### The pictures
+
+There are no image files. Each month has a function in `src/client/scenes/` that draws an SVG of 900 × 300 units with the tools in `kit.ts`. Everything random in it comes from a fixed seed, so a picture always looks the same. The drawings know only eight tones (`f0` to `f6` and `fg` for areas, `l0` … for lines). `src/shared/tones.ts` works them out from someone's colour.
+
+What moves is a layer of its own that is only shifted, turned or faded (`Layers.svelte`), so nothing is painted again while it moves. The layers rest when the picture is off the screen, when nobody has touched the page for 75 seconds, and when animations are switched off. The small pictures in the plan are the same drawings as still images.
+
+`climb.ts` says where the 15 stations lie for a given size and finds room for the faces and names, `mountain.ts` draws the mountain round that path. `shelf.ts` puts the books on boards of a given width.
 
 ### What others may see
 
@@ -57,7 +66,7 @@ They drive a headless Chromium and need the development server with made-up peop
 ```bash
 rm -rf .wrangler/state && npm run db:migrate:local
 npm run dev                            # in a second terminal
-node scripts/checks/seed.mjs           # five people, one group, as of 9 February 2027
+node scripts/checks/seed.mjs           # five people in a group and one in her second year, as of 9 February 2027
 ```
 
 | Script | What it checks |
@@ -70,6 +79,8 @@ node scripts/checks/seed.mjs           # five people, one group, as of 9 Februar
 | `shots.mjs` | Takes the pictures for the README and `public/og.png` |
 
 Firefox and Safari's engine are worth a look before larger releases, because each of them draws a few things in its own way.
+
+Both local servers use the same database, so run the checks that write (`api`, `flows`, `offline`) one after the other.
 
 `offline.mjs` and `update.mjs` need the built app (`npm run build && npm run preview`, then `BASE=http://localhost:5191`). `CHECK_OUT` sets where pictures go.
 

@@ -7,6 +7,21 @@ export const chaptersOf = (days: Iterable<number>): Set<number> => {
   return out;
 };
 
+/** What a reading completes. `before`: everything read until then. */
+export function completes(day: number, before: Set<number>): { month: number | null; books: number[]; all: boolean } {
+  if (before.has(day)) return { month: null, books: [], all: false };
+  const after = new Set(before).add(day);
+  const { month } = DAYS[day];
+  const [was, is] = [chaptersOf(before), chaptersOf(after)];
+  const whole = (b: (typeof BOOKS)[number], read: Set<number>) => b.words.every((_, i) => read.has(b.start + i));
+  const touched = new Set(DAYS[day].chapters.map((c) => CHAPTERS[c].book));
+  return {
+    month: daysOf(month).every((d) => after.has(d.id)) ? month : null,
+    books: [...touched].filter((i) => whole(BOOKS[i], is) && !whole(BOOKS[i], was)),
+    all: after.size === DAYS.length,
+  };
+}
+
 /** What a month of the plan covers, book by book: "1. Mose 1–36, Markus 1–8, Psalm 1–14" */
 export function contents(month: number): string[] {
   const chapters = [...chaptersOf(daysOf(month).map((d) => d.id))].sort((a, b) => a - b);

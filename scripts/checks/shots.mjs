@@ -3,12 +3,12 @@
 //   SCALE=2 node scripts/checks/shots.mjs
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
-import { browser, OUT, signIn, sleep } from './cdp.mjs';
+import { BASE, browser, OUT, signIn, sleep } from './cdp.mjs';
 
 const root = new URL('../../', import.meta.url).pathname;
 mkdirSync(root + 'docs/screenshots', { recursive: true });
 const NOW = '2027-02-09T06:40';
-const cookies = await Promise.all([signIn(0), signIn(1), signIn(2)]);
+const cookies = await Promise.all([signIn(0), signIn(1), signIn(2), signIn(5)]);
 // Miriam is reading right now.
 await cookies[1].call('POST', 'reading', { day: 23 });
 
@@ -25,10 +25,16 @@ await save('today-phone');
 await b.go('/quiz/23', 900);
 await b.click('.opts button', 'fürchte Gott nicht umsonst', { wait: 900 });
 await save('quiz-phone');
-await b.scheme('dark');
-await b.go('/group', 1500);
+// Everyone walks up the mountain first.
+await b.go('/group', 4000);
 await save('group-phone');
-await b.go('/plan', 1500);
+// Hanna is in her second year.
+await b.send('Network.setCookie', { name: 'beroea_session', value: cookies[3].cookie, url: BASE, httpOnly: true });
+await b.evaluate('localStorage.clear()');
+await b.go('/review', 2500);
+await save('review-phone');
+await b.scheme('dark');
+await b.go('/plan', 2500);
 await save('plan-phone');
 
 // 1200 × 630, without the buttons of the start page.
@@ -39,7 +45,7 @@ await b.size(1200, 630, false);
 await b.go('/', 1500);
 await b.evaluate(`(() => {
   const s = document.createElement('style');
-  s.textContent = 'main > * { zoom: 1.22 } header .btn, .acts, main section ~ section h2, main section ~ section p, main section ~ section ~ section { display: none !important }';
+  s.textContent = 'main > .first { zoom: 1.2 } .cover { min-height: 525px !important; border-radius: 0 !important } .cover .words { align-self: end } header .btn, .acts, .lead, .start { display: none !important }';
   document.head.append(s);
 })()`);
 await sleep(500);

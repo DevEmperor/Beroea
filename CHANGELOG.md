@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0 – 2026-12-30
+
+- **Every month has a picture.** 24 scenes from what is read in that month, from the bow over the ark to the new Jerusalem. They are drawn on the device in your own colour, with small movements that rest when nobody is looking. "Heute" begins with the picture of the month.
+- **A finished month gets its picture in the plan**, and a small celebration. A finished book is shown for a moment as well.
+- **The way up the mountain.** On "Gruppe" a path with 15 stations leads up to a city, and everyone stands where they are this month.
+- **Your bookshelf.** "Rückblick" shows all 66 books. What you have read gets its colour, chapter by chapter. A tap on a book opens its chapters and says where the plan goes on with it.
+- A ribbon marks today, in the list and in the plan. The watchword stands on the page in large type, without a box around it.
+- In the plan the names of the months stay visible while the frame glides past them.
+
 ## 1.3.0 – 2026-12-30
 
 - **Profile pictures.** Choose a photo in the settings, move and enlarge it in the circle, done. Your groups see it wherever your letter was before. Nobody else does, not even with the link of an invitation. Where and when the photo was taken is left out.

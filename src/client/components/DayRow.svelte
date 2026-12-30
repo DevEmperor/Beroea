@@ -39,6 +39,7 @@
       <span class="dots">{#each readers.slice(0, 5) as m (m.id)}<i style:--c={m.color}></i>{/each}</span>
     {/if}
   </button>
+  {#if now && show === 'day'}<span class="ribbon"></span>{/if}
 </li>
 
 <style>
@@ -79,7 +80,41 @@
     color: var(--soft);
   }
   .now {
+    position: relative;
     background: var(--accent-wash);
+  }
+  /* The ribbon of the book lies at today's reading. */
+  .now:has(.ribbon) .row {
+    padding-inline-end: 46px;
+  }
+  .now .dots {
+    width: auto;
+  }
+  .ribbon {
+    position: absolute;
+    top: 0;
+    right: 17px;
+    width: 15px;
+    height: 43px;
+    background: linear-gradient(90deg, rgb(0 0 0 / 0.2), transparent 32%, rgb(255 255 255 / 0.2) 60%, rgb(0 0 0 / 0.12)), var(--accent-shape);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+    transform-origin: 50% 0;
+    pointer-events: none;
+    animation: swing 1.5s ease-out;
+  }
+  @keyframes swing {
+    from {
+      transform: scaleY(0.4) rotate(0);
+    }
+    25% {
+      transform: scaleY(1.04) rotate(7deg);
+    }
+    50% {
+      transform: rotate(-4deg);
+    }
+    75% {
+      transform: rotate(2deg);
+    }
   }
   .now .d {
     color: var(--accent-text);

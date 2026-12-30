@@ -24,8 +24,13 @@ const LOOK = `(() => {
     const inText = e.tagName === 'A' && getComputedStyle(e).display === 'inline';
     const label = e.closest('label');
     const box = label ? label.getBoundingClientRect() : r;
-    if (!inText && (box.height < 40 || box.width < 40)) out.push('small target ' + Math.round(box.width) + 'x' + Math.round(box.height) + ' ' + name(e));
-    if (r.right > W + 1 || r.left < -1) out.push('outside ' + name(e));
+    // The books on the shelf are as narrow as books are, but very tall.
+    const narrow = e.closest('.shelf') ? 24 : 40;
+    if (!inText && (box.height < 40 || box.width < narrow)) out.push('small target ' + Math.round(box.width) + 'x' + Math.round(box.height) + ' ' + name(e));
+    // What lies in a row that moves sideways may reach further.
+    let row = e.parentElement;
+    while (row && !(row.scrollWidth > row.clientWidth + 1 && getComputedStyle(row).overflowX === 'auto')) row = row.parentElement;
+    if (!row && (r.right > W + 1 || r.left < -1)) out.push('outside ' + name(e));
   }
   // Buttons keep to one line.
   for (const e of root.querySelectorAll('.btn, .seg button')) {
@@ -42,7 +47,9 @@ const LOOK = `(() => {
   const rgba = (c) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); const d = ctx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
   const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
   const lum = (c) => { const f = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
-  const ground = (e) => { const stack = []; for (let x = e; x; x = x.parentElement) { const c = rgba(getComputedStyle(x).backgroundColor); if (c[3] > 0) stack.push(c); if (c[3] > 0.99) break; } let g = [255, 255, 255, 1]; for (const c of stack.reverse()) g = over(c, g); return g; };
+  // Words on a picture stand on its darkest tone, or at the top on the tone the picture begins with.
+  const onPicture = (e) => { const p = e.closest('[data-ground]'); return p && rgba(getComputedStyle(p).getPropertyValue(p.dataset.ground)); };
+  const ground = (e) => { const p = onPicture(e); if (p) { let g = p; const own = []; for (let x = e; x && !x.dataset.ground; x = x.parentElement) { const c = rgba(getComputedStyle(x).backgroundColor); if (c[3] > 0) own.push(c); } for (const c of own.reverse()) g = over(c, g); return g; } const stack = []; for (let x = e; x; x = x.parentElement) { const c = rgba(getComputedStyle(x).backgroundColor); if (c[3] > 0) stack.push(c); if (c[3] > 0.99) break; } let g = [255, 255, 255, 1]; for (const c of stack.reverse()) g = over(c, g); return g; };
   const seen = new Set();
   const walk = document.createTreeWalker(dialog ?? document.body, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) {
@@ -65,7 +72,13 @@ const LOOK = `(() => {
 const now = '2027-02-09T06:40';
 const jonas = (await signIn(0)).cookie;
 const lea = (await signIn(3)).cookie;
+const hanna = (await signIn(5)).cookie;
 const code = (await (await fetch(`${process.env.BASE ?? 'http://localhost:5190'}/api/state`, { headers: { Cookie: `beroea_session=${jonas}` } })).json()).groups[0].invite;
+/** Shows the celebration for a month or a book without marking anything as read. */
+const feast = async (b, day) => {
+  await b.evaluate(`import('/src/client/lib/feast.svelte.ts').then((m) => m.celebrate(${day}, new Set(Array.from({ length: ${day} }, (_, i) => i))))`);
+  await sleep(3200);
+};
 /** [name, account, pretended date, path, what to do then, sizes] */
 const all = Object.keys(SIZES);
 const SCENES = [
@@ -84,7 +97,18 @@ const SCENES = [
   ['today-end', jonas, '2029-01-10T07:00', '/', null, ['phone']],
   ['today-lea', lea, now, '/', null, ['phone', 'small', 'desktop']],
   ['today-all', jonas, now, '/', (b) => b.click('.fold', 'Alle 15'), ['phone']],
+  ['today-hanna', hanna, now, '/', null, all],
   ['plan', jonas, now, '/plan', null, all],
+  ['plan-hanna', hanna, now, '/plan', null, all],
+  ['plan-read', hanna, now, '/plan?month=5', null, ['phone', 'small', 'desktop']],
+  ['review-hanna', hanna, now, '/review', null, all],
+  ['book', hanna, now, '/review', (b) => b.click('.shelf button', 'Jesaja'), ['phone', 'small', 'desktop']],
+  ['book-read', hanna, now, '/review', (b) => b.click('.shelf button', 'Jona'), ['phone', 'desktop']],
+  ['feast', hanna, now, '/', (b) => feast(b, 44), all],
+  ['feast-books', hanna, now, '/', (b) => feast(b, 149), ['phone', 'small']],
+  ['feast-end', hanna, now, '/', (b) => feast(b, 359), ['phone', 'small']],
+  ['finished', hanna, now, '/', (b) => feast(b, 208), ['phone', 'small', 'desktop']],
+  ['finished-three', hanna, now, '/plan', (b) => feast(b, 347), ['phone', 'small']],
   ['plan-open', jonas, now, '/plan', (b) => b.click('button', 'Nur offene'), ['phone', 'desktop']],
   ['plan-month', jonas, now, '/plan?month=13', null, ['phone', 'desktop']],
   ['plan-books', jonas, now, '/plan', async (b) => { await b.click('[aria-label="Eine Stelle suchen"]'); await b.type('input[type=search]', 'r'); await sleep(300); }, ['phone', 'desktop']],
@@ -131,6 +155,8 @@ async function worker(k) {
       await b.size(...SIZES[j.s]);
       b.errors.length = 0;
       await b.go(j.path, 700);
+      // On the way up the mountain everyone walks for a moment.
+      if (j.path === '/group') await sleep(2700);
       if (j.act) await j.act(b);
       await sleep(300);
       const found = await b.evaluate(LOOK);

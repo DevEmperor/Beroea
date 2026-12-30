@@ -42,6 +42,7 @@
     padding: 0 16px;
     border-radius: 10px;
     font-weight: 550;
+    white-space: nowrap;
     text-align: center;
     color: var(--soft);
     transition: color 0.25s;
@@ -65,6 +66,9 @@
   }
   :global([data-theme='dark']) i {
     background: #3a4048;
+  }
+  :global(.on-picture) i {
+    background: var(--paper);
   }
   i.ready {
     opacity: 1;

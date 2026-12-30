@@ -42,6 +42,67 @@
 
   --wide: 1100px;
   --safe-b: env(safe-area-inset-bottom, 0px);
+  /* The header of the app on phones and tablets. */
+  --bar: calc(62px + env(safe-area-inset-top, 0px));
+}
+/* The inks of the drawn pictures (src/client/scenes): areas and lines in the tones of the person's colour. */
+.f0 {
+  fill: var(--t0);
+}
+.f1 {
+  fill: var(--t1);
+}
+.f2 {
+  fill: var(--t2);
+}
+.f3 {
+  fill: var(--t3);
+}
+.f4 {
+  fill: var(--t4);
+}
+.f5 {
+  fill: var(--t5);
+}
+.f6 {
+  fill: var(--t6);
+}
+.fg {
+  fill: var(--tg);
+}
+.l0,
+.l1,
+.l2,
+.l3,
+.l4,
+.l5,
+.l6,
+.lg {
+  fill: none;
+}
+.l0 {
+  stroke: var(--t0);
+}
+.l1 {
+  stroke: var(--t1);
+}
+.l2 {
+  stroke: var(--t2);
+}
+.l3 {
+  stroke: var(--t3);
+}
+.l4 {
+  stroke: var(--t4);
+}
+.l5 {
+  stroke: var(--t5);
+}
+.l6 {
+  stroke: var(--t6);
+}
+.lg {
+  stroke: var(--tg);
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -505,6 +566,21 @@ select:focus-visible {
   to {
     background-position: 0 0;
   }
+}
+
+/* Everything on a picture is white, whatever the person's colour is. */
+.on-picture {
+  --ink: #fff;
+  --soft: rgb(255 255 255 / 0.82);
+  --paper: rgb(255 255 255 / 0.17);
+  --line: rgb(255 255 255 / 0.16);
+  --field: rgb(255 255 255 / 0.55);
+  --hush: rgb(255 255 255 / 0.12);
+  --accent: #fff;
+  --on-accent: #16181c;
+  --accent-text: #fff;
+  --accent-shape: #fff;
+  --accent-wash: rgb(255 255 255 / 0.3);
 }
 
 /* Two columns on a large screen */

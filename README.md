@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/today-desktop.webp" width="860" alt="The page for today on a computer: the reading Job 1 to 5 with a button to start, the list of the month, who of the group is reading right now, readings still open and the 24 months of the plan">
+  <img src="docs/screenshots/today-desktop.webp" width="860" alt="The page for today on a computer: the reading Job 1 to 5 with a button to start on the picture of the month, the list of the month, who of the group is reading right now, readings still open and the 24 months of the plan">
 </p>
 
 The plan takes two years and begins in the month you choose. From the 1st to the 15th of every month there is one reading a day, about ten minutes long. The rest of the month is free: to catch up, or to read a book you pick yourself. Beröa shows what is next, opens the chapter in the Bible you like, and lets your group see when you are reading, so others can join in.
@@ -32,10 +32,11 @@ Beröa ist ein kostenloser Leseplan für die ganze Bibel in zwei Jahren. Du begi
 </details>
 
 <p align="center">
-  <img src="docs/screenshots/today-phone.webp" width="180" alt="The page for today on a phone">
-  <img src="docs/screenshots/quiz-phone.webp" width="180" alt="A quiz question about Job 1 to 5 with the right answer and its explanation">
-  <img src="docs/screenshots/group-phone.webp" width="180" alt="The group in the dark theme: everyone's readings of this month">
-  <img src="docs/screenshots/plan-phone.webp" width="180" alt="The plan in the dark theme: 24 months at a glance and the readings of one of them">
+  <img src="docs/screenshots/today-phone.webp" width="160" alt="The page for today on a phone, with the picture of the month: Orion over a caravan in the desert">
+  <img src="docs/screenshots/group-phone.webp" width="160" alt="The group: a path with 15 stations up a mountain, with everyone's face where they are this month">
+  <img src="docs/screenshots/plan-phone.webp" width="160" alt="The plan in the dark theme: 24 months at a glance, those that are read show their picture">
+  <img src="docs/screenshots/review-phone.webp" width="160" alt="The look back: a shelf with the books of the Bible, those that are read are coloured">
+  <img src="docs/screenshots/quiz-phone.webp" width="160" alt="A quiz question about Job 1 to 5 with the right answer and its explanation">
 </p>
 
 ## What it does
@@ -45,7 +46,7 @@ Beröa ist ein kostenloser Leseplan für die ganze Bibel in zwei Jahren. Du begi
 - One reading for today, with a button that opens the chapter in ERF Bibleserver or YouVersion, in the translation you choose. Or read from paper and just tick it off.
 - What you missed is kept under "Noch offen" and moves along quietly when a new month begins.
 - From the 16th on you read what you like: pick a book of the Bible or write down any other book, and Beröa remembers the chapter.
-- Two years at a glance: 24 months, each with a bar that fills up with its 15 readings. A tap opens the month.
+- Every month has a picture of something you read in it, drawn in your own colour. When its 15 readings are done, the picture moves into your plan, where all 24 months are seen at a glance.
 - Search the plan for a book or a chapter, from the first letter on.
 - An overview video by the BibleProject at the start of each book (in German).
 - The watchwords of the day ("Die Losungen") by the Herrnhuter Brüdergemeine.
@@ -53,6 +54,7 @@ Beröa ist ein kostenloser Leseplan für die ganze Bibel in zwei Jahren. Du begi
 **Together**
 
 - Invite friends with a link. Whoever joins begins in the same month, so you read the same every day.
+- A path with 15 stations leads up a mountain, and everyone stands where they are this month.
 - You see who is reading right now, also when they have put the phone away, and join with one tap.
 - Everyone has a colour and, if they like, a picture that only their groups can see.
 - A notification when somebody starts to read, if you want one. Also a daily reminder at a time you set.
@@ -61,7 +63,8 @@ Beröa ist ein kostenloser Leseplan für die ganze Bibel in zwei Jahren. Du begi
 **Afterwards**
 
 - Four questions about each of the 360 readings, written to be answerable only if you have read it attentively. Every answer comes with its verse.
-- A look back: which parts of the Bible you have been through, on which days you read, and a few numbers.
+- A shelf with all 66 books. What you have read gets its colour, chapter by chapter.
+- On which days you read, and a few numbers.
 
 **Everywhere**
 

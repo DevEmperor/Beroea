@@ -5,6 +5,7 @@
   import Settings from '@lucide/svelte/icons/settings';
   import Users from '@lucide/svelte/icons/users';
   import { onMount, tick } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import AccountSheets from './components/AccountSheets.svelte';
   import Avatar from './components/Avatar.svelte';
   import ColorSheet from './components/ColorSheet.svelte';
@@ -13,12 +14,17 @@
   import InstallSheet from './components/InstallSheet.svelte';
   import InviteSheet from './components/InviteSheet.svelte';
   import Mark from './components/Mark.svelte';
+  import BookFeast from './components/BookFeast.svelte';
+  import BookSheet from './components/BookSheet.svelte';
+  import Feast from './components/Feast.svelte';
   import MemberSheet from './components/MemberSheet.svelte';
   import NewGroupSheet from './components/NewGroupSheet.svelte';
   import OwnSheet from './components/OwnSheet.svelte';
   import PictureSheet from './components/PictureSheet.svelte';
   import Toasts from './components/Toasts.svelte';
   import { today } from './lib/clock.svelte.ts';
+  import { cover } from './lib/cover.svelte.ts';
+  import { setEdge } from './lib/device.svelte.ts';
   import { checkPush } from './lib/push.svelte.ts';
   import { prepareQuiz } from './lib/quiz.ts';
   import { match, navigate, openSheet, route } from './lib/router.svelte.ts';
@@ -119,6 +125,13 @@
     });
   });
 
+  // On a page with a large picture the header lies on it. It gets a ground of its own as soon as the page is
+  // scrolled: the darkest tone while the picture is still behind it, afterwards the ground of the page.
+  let y = $state(0);
+  const phone = new MediaQuery('max-width: 899px');
+  let onPicture = $derived(phone.current && cover.height > 0 && y < cover.height - 62);
+  $effect(() => setEdge(onPicture ? (y > 8 ? 0 : cover.tone) : null));
+
   // The light behind the chosen tab glides over, its front edge first.
   let bar = $state<HTMLElement>();
   let lastA = 0;
@@ -137,6 +150,8 @@
   });
 </script>
 
+<svelte:window bind:scrollY={y} />
+
 {#if store.phase === 'loading'}
   <div class="wait" aria-label="Beröa wird geladen"></div>
 {:else if inside && !open}
@@ -148,7 +163,7 @@
         <a class={['tab', { last: i === 4 }]} href={t.path} aria-current={tab === i ? 'page' : undefined}><t.icon /><span>{t.name}</span></a>
       {/each}
     </nav>
-    <div class="top">
+    <div class={['top', { light: onPicture, deep: onPicture && y > 8 }]} data-ground={onPicture ? `--t${y > 8 ? 0 : cover.tone}` : undefined}>
       <div class="line">
         <a class="brand" href="/"><Mark size={29} />Beröa</a>
         {#if !store.online}<span class="off">Ohne Verbindung</span>{/if}
@@ -181,6 +196,8 @@
   {const s = $derived(route.sheet)}
   {#key JSON.stringify(s)}
     {#if s.kind === 'day'}<DaySheet id={s.day} />
+    {:else if s.kind === 'book'}<BookSheet book={s.book} />
+    {:else if s.kind === 'feast'}<Feast month={s.month} books={s.books} all={s.all} />
     {:else if s.kind === 'own'}<OwnSheet />
     {:else if s.kind === 'invite'}<InviteSheet id={s.group} />
     {:else if s.kind === 'new-group'}<NewGroupSheet />
@@ -192,6 +209,7 @@
     {:else}<AccountSheets kind={s.kind} />{/if}
   {/key}
 {/if}
+{#if store.phase === 'ready'}<BookFeast />{/if}
 <Toasts />
 
 <style>
@@ -207,7 +225,30 @@
     top: 0;
     z-index: 20;
     background: var(--ground);
+    height: var(--bar);
     padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 6px;
+  }
+  .top.light {
+    background: none;
+    color: #fff;
+  }
+  /* A layer of its own that is faded in, so the colours do not jump. */
+  .top::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--t0);
+    opacity: 0;
+  }
+  .top.light::before {
+    transition: opacity 0.25s;
+  }
+  .top.deep::before {
+    opacity: 1;
+  }
+  .top.light .off {
+    color: rgb(255 255 255 / 0.85);
   }
   .line {
     display: flex;

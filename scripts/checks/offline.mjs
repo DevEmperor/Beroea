@@ -28,6 +28,7 @@ await b.go('/', 1200);
 let text = await b.text();
 check('opens without a connection', text.includes('Hiob 1–5'), text.slice(0, 80).replace(/\s+/g, ' '));
 check('and says so', text.includes('Ohne Verbindung'));
+check('with the picture of the month', await b.evaluate(`!!document.querySelector('.scene svg')`));
 await b.click('.list .slot:not(.shut) .tick');
 await sleep(500);
 const count = () => b.evaluate(`document.querySelector('.card header .nb .vh')?.textContent`);

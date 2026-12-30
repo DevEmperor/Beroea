@@ -22,7 +22,10 @@ async function until(page, text, { gone = false, ms = 4000 } = {}) {
 }
 const sees = async (name, page, text, opts) => {
   const ms = await until(page, text, opts);
-  check(name, ms > 0, ms ? `${ms} ms` : `"${text}" ${opts?.gone ? 'still there' : 'missing'}: ${(await page.text()).replace(/\s+/g, ' ').slice(0, 700)}`);
+  const seen = ms ? '' : (await page.text()).replace(/\s+/g, ' ').slice(0, 700);
+  // Late or never: that makes a difference when looking for the cause.
+  const late = ms ? 0 : await until(page, text, { ...opts, ms: 10_000 });
+  check(name, ms > 0, ms ? `${ms} ms` : `"${text}" ${opts?.gone ? 'still there' : 'missing'}, ${late ? `came ${late} ms too late` : 'never came'}: ${seen}`);
   return ms;
 };
 const sheet = (page) => page.evaluate(`!!document.querySelector('dialog[open]')`);
@@ -231,6 +234,35 @@ await Promise.all([
       await sees('search finds a chapter', b, 'Eine Lesung');
       await b.type('input[type=search]', 'Quatsch');
       await sees('search without a hit explains itself', b, 'Dazu gibt es keine Lesung');
+    });
+    await step('month and book finished', async () => {
+      const tickAll = async (n) => {
+        for (let i = 0; i < n; i++) if (await b.evaluate(`(() => { const t = document.querySelectorAll('.month li .tick')[${i}]; if (t.getAttribute('aria-checked') === 'true') return false; t.click(); return true; })()`)) await sleep(60);
+      };
+      await b.go('/plan?month=0');
+      await tickAll(14);
+      await sees('one reading before the end the plan says so', b, 'Noch eine Lesung, dann bekommt der Januar sein Bild');
+      check('no celebration yet', !(await sheet(b)));
+      await tickAll(15);
+      await sees('the last reading of a month is celebrated', b, 'Der Januar ist gelesen');
+      check('with its picture', await b.evaluate(`!!document.querySelector('dialog[open] .scene svg')`));
+      await b.click('dialog button', 'Weiter');
+      await sleep(400);
+      check('"Weiter" leads back to the plan', !(await sheet(b)) && (await b.evaluate('location.pathname')) === '/plan');
+      await b.click('.month li:last-child .tick');
+      await b.click('.month li:last-child .tick');
+      await sleep(1100);
+      check('taken back and ticked again, it is not celebrated twice', !(await sheet(b)));
+      await b.click('[aria-label="Monat vor"]', undefined, { wait: 700 });
+      await tickAll(7);
+      await sees('a finished book is shown', b, 'alle 50 Kapitel');
+      await b.click('.feast button', 'Im Regal ansehen', { wait: 900 });
+      check('its button leads to the shelf', (await b.evaluate('location.pathname')) === '/review');
+      check('66 books stand there', (await b.evaluate(`document.querySelectorAll('.shelf button').length`)) === 66);
+      await b.click('.shelf button', '1. Mose');
+      await sees('a book opens with its chapters', b, 'Alle 50 Kapitel gelesen');
+      check('every chapter is a link', (await b.evaluate(`document.querySelectorAll('dialog .chapters a.on').length`)) === 50);
+      await b.key('Escape', 'Escape', 27);
     });
   })(),
 ]);

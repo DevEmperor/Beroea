@@ -35,5 +35,8 @@ const months = assets.filter((f) => /^month-\d\d-.*\.js$/.test(f)).length;
 if (months !== 24) errors.push(`${months} quiz files instead of 24.`);
 if (!existsSync(join(dist, 'sw.js')) || /__(?:PRECACHE|VERSION)__/.test(readFileSync(join(dist, 'sw.js'), 'utf8'))) errors.push('The service worker is missing or not filled in.');
 if (assets.some((f) => f.endsWith('.map'))) errors.push('Source maps would be published.');
+// The build once shortened the endless movement in the pictures to "none". In development everything was fine.
+const css = assets.filter((f) => f.endsWith('.css')).map((f) => readFileSync(join(dist, 'assets', f), 'utf8')).join('');
+if (!css.includes('animation-iteration-count:infinite')) errors.push('The pictures of the months would stand still.');
 for (const e of errors) console.error(e);
 process.exit(errors.length ? 1 : 0);

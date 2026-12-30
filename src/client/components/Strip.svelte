@@ -23,7 +23,7 @@
 
 <div class="strip">
   <a href="/group">
-    <span class="faces">{#each faces as m (m.id)}<Avatar name={m.name} color={m.color} picture={m.picture} live={now.includes(m)} size={32} />{/each}</span>
+    <span class="faces">{#each faces as m (m.id)}<Avatar name={m.name} color={m.color} picture={m.picture} live={now.includes(m)} size={42} />{/each}</span>
     <span>{text}</span>
   </a>
   {#if join !== undefined && join !== null}<button class="btn tight" onclick={() => openSheet({ kind: 'day', day: join! })}>Mitlesen</button>{/if}
@@ -33,10 +33,10 @@
   .strip {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 12px 0 14px;
-    border-top: 1px solid var(--line);
-    margin-bottom: 8px;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 0 4px;
+    margin-bottom: 20px;
   }
   a {
     flex: 1;
@@ -47,28 +47,42 @@
     text-decoration: none;
     line-height: 1.32;
   }
+  /* A row of faces, each a little over the one before. Whoever is reading stands free, with their ring. */
   .faces {
     display: flex;
     flex: none;
-    gap: 3px;
-    padding-inline-start: 4px;
+    padding-block: 5px;
   }
-  .faces :global(.live + .avatar) {
+  .faces :global(.avatar) {
+    box-shadow: 0 0 0 3px var(--ground);
+  }
+  .faces :global(.avatar + .avatar) {
+    margin-inline-start: -9px;
+  }
+  .faces :global(.live) {
     margin-inline-start: 4px;
   }
-  /* On a phone the words stand below the faces, next to them they would be squeezed. */
+  .faces :global(.live + .avatar) {
+    margin-inline-start: 7px;
+  }
+  /* With many faces or a button the words need the line below, and the button stands across from the faces. */
   @media (max-width: 599px) {
     .strip {
-      align-items: flex-start;
+      position: relative;
     }
     a {
+      flex: 1 1 100%;
+    }
+    a:has(:global(.avatar:nth-child(4))),
+    .strip:has(.btn) a {
       flex-direction: column;
       align-items: flex-start;
-      gap: 7px;
+      gap: 3px;
     }
-    .faces {
-      min-height: 44px;
-      align-items: center;
+    .btn {
+      position: absolute;
+      top: 5px;
+      right: 0;
     }
   }
   @media (min-width: 1000px) {

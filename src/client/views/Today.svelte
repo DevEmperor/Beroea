@@ -15,7 +15,6 @@
   import { navigate } from '../lib/router.svelte.ts';
   import { monthName } from '../lib/schedule.svelte.ts';
   import { openBefore, store } from '../lib/store.svelte.ts';
-  import { toast } from '../lib/toasts.svelte.ts';
 
   let ahead = $state(false);
   let all = $state(false);
@@ -34,18 +33,11 @@
 
   let last = $derived(open.filter((d) => d.month === t.month - 1).length);
   let news = $derived(last > 0 && t.day !== null && t.month > store.prefs.startMonth && store.prefs.seenMonth < t.month);
-
-  let before = 0;
-  $effect(() => {
-    const n = read;
-    if (n === 15 && before === 14) toast(`Der ${monthName(month)} ist ganz gelesen`);
-    before = n;
-  });
 </script>
 
-<div class="cols">
+<Hero bind:ahead />
+<div class="cols today">
   <div>
-    <Hero bind:ahead />
     {#if news}
       <div class="news" role="status">
         <p>
@@ -70,6 +62,10 @@
       </ul>
       <button class="fold" aria-expanded={all} onclick={() => (all = !all)}>{all ? 'Weniger zeigen' : 'Alle 15 Lesungen zeigen'}<ChevronDown /></button>
     </section>
+    <section class="card years">
+      <header><h2>Deine zwei Jahre</h2></header>
+      <div class="pad all"><TwoYears days={store.done} skipped={store.prefs.startMonth} pick={(m) => navigate(`/plan?month=${m}`)} /></div>
+    </section>
   </div>
   <div>
     <div class="broad"><Steps /></div>
@@ -83,10 +79,6 @@
         {#if shownOpen.length > 6}<button class="fold" aria-expanded={allOpen} onclick={() => (allOpen = !allOpen)}>{allOpen ? 'Weniger zeigen' : `Alle ${shownOpen.length} zeigen`}<ChevronDown /></button>{/if}
       </section>
     {/if}
-    <section class="card">
-      <header><h2>Deine zwei Jahre</h2></header>
-      <div class="pad all"><TwoYears days={store.done} skipped={store.prefs.startMonth} pick={(m) => navigate(`/plan?month=${m}`)} /></div>
-    </section>
     {#if store.prefs.watchword}<Watchword />{/if}
   </div>
 </div>
@@ -157,6 +149,15 @@
   }
   .broad {
     display: none;
+  }
+  /* In one column the overview comes last, on a large screen it stands below the month. */
+  @media (max-width: 999px) {
+    .today > div {
+      display: contents;
+    }
+    .years {
+      order: 1;
+    }
   }
   @media (hover: hover) {
     .fold:hover {

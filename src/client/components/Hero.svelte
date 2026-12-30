@@ -12,7 +12,11 @@
   import { firstDay, monthName } from '../lib/schedule.svelte.ts';
   import { openBefore, openThisMonth, store } from '../lib/store.svelte.ts';
   import { toast } from '../lib/toasts.svelte.ts';
+  import { MediaQuery } from 'svelte/reactivity';
+  import { cover } from '../lib/cover.svelte.ts';
   import Chapters from './Chapters.svelte';
+  import Cover from './Cover.svelte';
+  import Scene from './Scene.svelte';
 
   /** The one thing to do now. */
   let { ahead = $bindable(false) }: { ahead?: boolean } = $props();
@@ -28,6 +32,10 @@
   let url = $derived(day ? chapterUrl(store.prefs, day.chapters[0]) : null);
   let video = $derived(day && store.prefs.videos ? videoFor(day) : null);
   let open = $derived([...openBefore(), ...openThisMonth()]);
+  /** The picture belongs to the month of what is read. */
+  let month = $derived(reading && reading.day !== null ? DAYS[reading.day].month : day ? day.month : Math.min(23, Math.max(0, t.month)));
+  /** From this width on the words stand beside what the picture shows, see Cover. */
+  const beside = new MediaQuery('min-width: 640px');
   let first = $derived(firstDay());
   let daysLeft = $derived(Math.round((first.getTime() - new Date(t.year, t.m - 1, t.d).getTime()) / 86_400_000));
 
@@ -67,7 +75,8 @@
   {#each text.split(', ') as p, i (i)}{#if i}{', '}{/if}<span class="nb">{p}</span>{/each}
 {/snippet}
 
-<div class="hero">
+<Cover>
+  {#snippet picture()}<Scene {month} at={beside.current ? 0.7 : 0.5} onshow={(p) => (cover.tone = p.top)} />{/snippet}
   {#if reading}
     <p class="state">{since < 1 ? 'Du hast gerade angefangen' : `Du liest seit ${since === 1 ? 'einer Minute' : `${since} Minuten`}`}</p>
     <h1>{@render ref(reading.label)}</h1>
@@ -144,14 +153,11 @@
       {#if upcoming && !open.length}<button class="btn" onclick={() => (ahead = true)}>Vorauslesen</button>{/if}
     </div>
   {/if}
-</div>
+</Cover>
 
 <style>
-  .hero {
-    padding: 2px 0 24px;
-  }
   h1 {
-    font-size: clamp(42px, 12.5vw, 76px);
+    font-size: clamp(42px, 12.5vw, 80px);
     line-height: 1;
     font-weight: 760;
     font-stretch: 80%;
@@ -159,7 +165,6 @@
     overflow-wrap: break-word;
   }
   .state {
-    color: var(--accent-text);
     font-weight: 620;
   }
   .with {
@@ -173,8 +178,8 @@
   .chapters {
     margin-top: 16px;
   }
-  .hero > .link {
-    margin-top: 8px;
+  .link {
+    margin: 8px 0 -10px;
   }
   .after {
     margin-top: 14px;

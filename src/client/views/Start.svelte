@@ -1,14 +1,19 @@
 <script lang="ts">
   import Check from '@lucide/svelte/icons/check';
   import X from '@lucide/svelte/icons/x';
+  import { MediaQuery } from 'svelte/reactivity';
   import { DAYS, daysOf, MONTHS } from '../../shared/plan.ts';
   import Avatar from '../components/Avatar.svelte';
   import Cells from '../components/Cells.svelte';
+  import Cover from '../components/Cover.svelte';
   import Mark from '../components/Mark.svelte';
+  import Scene from '../components/Scene.svelte';
   import TwoYears from '../components/TwoYears.svelte';
+  import { cover } from '../lib/cover.svelte.ts';
   import { list } from '../lib/format.ts';
   import { contents } from '../lib/progress.ts';
 
+  const beside = new MediaQuery('min-width: 640px');
   /** For everyone without an account: what it is, with the real plan to look through. */
   let month = $state(5);
   /** Someone who is in the middle of the fifth month. */
@@ -31,22 +36,24 @@
   ];
 </script>
 
-<div class="start">
-  <header class="bar">
+<div class="first">
+  <header class="on-picture light" data-ground="--t{cover.tone}">
     <a class="name" href="/"><Mark size={32} />Beröa</a>
     <a class="btn tight" href="/login">Anmelden</a>
   </header>
-
-  <section class="first">
-    <h1 tabindex="-1">Die ganze Bibel in zwei Jahren, zusammen mit Freunden</h1>
+  <Cover plain>
+    {#snippet picture()}<Scene month={0} at={beside.current ? 0.7 : 0.5} onshow={(p) => (cover.tone = p.top)} />{/snippet}
+    <h1 tabindex="-1">Die ganze Bibel in&nbsp;zwei&nbsp;Jahren, zusammen mit&nbsp;Freunden</h1>
     <p class="lead">Beröa ist ein Leseplan, mit dem du in jedem Monat beginnen kannst. Vom 1. bis zum 15. liest du etwa zehn Minuten am Tag. Danach ist Zeit für eigenes Lesen oder für das, was liegen geblieben ist.</p>
     <div class="acts"><a class="btn main" href="/register">Konto anlegen</a><a class="btn" href="/plan/print">Den ganzen Plan ansehen</a></div>
-  </section>
+  </Cover>
+</div>
 
+<div class="start">
   <section class="try">
     <div>
       <h2>Zwei Jahre auf einen Blick</h2>
-      <p class="soft">Jeder Monat hat 15 Lesungen. Mit jeder, die du abhakst, füllt sich sein Balken. Tippe auf einen Monat, um zu sehen, was dann dran ist.</p>
+      <p class="soft">Jeder Monat hat 15 Lesungen. Hast du alle abgehakt, bekommt er sein Bild. Tippe auf einen Monat, um zu sehen, was dann dran ist.</p>
     </div>
     <div class="card">
       <TwoYears days={read} numbered picked={month} pick={(m) => (month = m)} />
@@ -102,13 +109,22 @@
   .start {
     max-width: 880px;
     margin: 0 auto;
-    padding: 14px 18px calc(30px + var(--safe-b));
+    padding: 0 18px calc(30px + var(--safe-b));
   }
-  .bar {
+  .first {
+    position: relative;
+  }
+  header {
+    position: absolute;
+    z-index: 1;
+    inset: calc(14px + env(safe-area-inset-top)) 0 auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: clamp(26px, 7vh, 70px);
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 0 18px;
+    color: #fff;
   }
   .name {
     display: flex;
@@ -125,12 +141,12 @@
     line-height: 1.02;
     font-weight: 760;
     font-stretch: 80%;
-    max-width: 13em;
+    max-width: 9em;
   }
   .lead {
     font-size: clamp(18px, 4.6vw, 20px);
     margin: 18px 0 24px;
-    max-width: 35em;
+    max-width: 27em;
     text-wrap: pretty;
   }
   .try {

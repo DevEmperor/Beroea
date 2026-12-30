@@ -4,6 +4,7 @@ import { api, ApiError } from './api.ts';
 import { clock, setServerTime, stamp, today } from './clock.svelte.ts';
 import { DEFAULT_COLOR } from '../../shared/color.ts';
 import { setAccent } from './device.svelte.ts';
+import { calmDown, celebrate } from './feast.svelte.ts';
 import { guestStart, planStart, setPlanStart } from './schedule.svelte.ts';
 import { serverVersion } from './update.svelte.ts';
 
@@ -262,6 +263,8 @@ class Store {
 
   /** Marks a plan day as read or takes the mark back. */
   tick(day: number, done: boolean) {
+    if (done) celebrate(day, this.done);
+    else calmDown(day);
     const t: Tick = [day, done ? 1 : 0, stamp(), today().key];
     this.ticks = new Map(this.ticks).set(day, t);
     this.outbox.ticks = [...this.outbox.ticks.filter((x) => x[0] !== day), t];

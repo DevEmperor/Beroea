@@ -25,6 +25,7 @@ export const PEOPLE = [
   { name: 'Tobias', email: 'tobias@example.com', color: '#2a7a3b' },
   { name: 'Lea', email: 'lea@example.com', color: '#9a5b00' },
   { name: 'Maximilian-Alexander', email: 'max@example.com', color: '#7a3fb0' },
+  { name: 'Hanna', email: 'hanna@example.com', color: '#00757d' },
 ];
 export const PASSWORD = 'local-test-only-1';
 
@@ -172,7 +173,8 @@ export async function browser(name, { cookie, now } = {}) {
       await sleep(250);
     },
     pretend,
-    text: () => evaluate('document.body.innerText'),
+    /** Everything that can be read on the page. Spaces that keep words together count as spaces. */
+    text: () => evaluate(`document.body.innerText.replaceAll('\\u00a0', ' ')`),
     /** Hands the page an upright photo, as if it had been chosen: a made-up portrait, or red above and blue below. */
     photo: async (selector, file) => {
       const src = file ? `data:image/jpeg;base64,${readFileSync(file, 'base64')}` : '';

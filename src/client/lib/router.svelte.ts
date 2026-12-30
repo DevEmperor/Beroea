@@ -3,6 +3,8 @@
 
 export type Sheet =
   | { kind: 'day'; day: number }
+  | { kind: 'book'; book: number }
+  | { kind: 'feast'; month: number; books: number[]; all: boolean }
   | { kind: 'own' }
   | { kind: 'invite'; group: string }
   | { kind: 'new-group' }

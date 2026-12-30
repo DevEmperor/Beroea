@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { bibleLink, chapterUrl, videoFor } from '../src/client/lib/bible.ts';
+import { arrange, lift, wayUp } from '../src/client/lib/climb.ts';
 import { duration, list } from '../src/client/lib/format.ts';
-import { contents } from '../src/client/lib/progress.ts';
+import { completes, contents } from '../src/client/lib/progress.ts';
 import { searchPlan } from '../src/client/lib/search.ts';
+import { boards, lengthOf, PARTS, VOLUMES } from '../src/client/lib/shelf.ts';
+import janJun1 from '../src/client/scenes/jan-jun-1.ts';
+import janJun2 from '../src/client/scenes/jan-jun-2.ts';
+import julDec1 from '../src/client/scenes/jul-dec-1.ts';
+import julDec2 from '../src/client/scenes/jul-dec-2.ts';
+import { Paint } from '../src/client/scenes/kit.ts';
 import { BOOKS, CHAPTERS, DAYS, monthFrom, monthNumber, planAt, suggestedStart } from '../src/shared/plan.ts';
 import { DEFAULT_PREFS } from '../src/shared/types.ts';
 
@@ -92,6 +99,92 @@ describe('search', () => {
   });
   it('finds nothing for anything else', () => {
     for (const q of ['', '  ', 'xyz', '12', '?']) expect(searchPlan(q), q).toMatchObject({ books: [], days: [] });
+  });
+});
+
+describe('what is celebrated', () => {
+  it('is each month and each book exactly once, in the order of the plan', () => {
+    const read = new Set<number>();
+    const months: number[] = [];
+    const books: number[] = [];
+    let end = -1;
+    for (const d of DAYS) {
+      const c = completes(d.id, read);
+      if (c.month !== null) months.push(c.month);
+      books.push(...c.books);
+      if (c.all) end = d.id;
+      read.add(d.id);
+    }
+    expect(months).toEqual(Array.from({ length: 24 }, (_, i) => i));
+    expect(books.toSorted((a, b) => a - b)).toEqual(BOOKS.map((_, i) => i));
+    expect(end).toBe(359);
+  });
+  it('is nothing for a reading that was read already', () => {
+    const all = new Set(DAYS.map((d) => d.id));
+    expect(completes(14, all)).toEqual({ month: null, books: [], all: false });
+  });
+});
+
+describe('the shelf', () => {
+  it('holds every book in its order on every width, and no board is overfull', () => {
+    expect(PARTS.flatMap(([, from, to]) => VOLUMES.slice(from, to).map((v) => v.book))).toEqual(BOOKS.map((_, i) => i));
+    for (const width of [230, 288, 340, 420, 760, 1100])
+      for (const [name, from, to] of PARTS) {
+        const rows = boards(VOLUMES.slice(from, to), width);
+        expect(rows.flat().map((v) => v.book), `${name} ${width}`).toEqual(Array.from({ length: to - from }, (_, i) => from + i));
+        for (const row of rows) expect(lengthOf(row), `${name} ${width}`).toBeLessThanOrEqual(width + 1);
+      }
+  });
+  it('has room for the title on every back', () => {
+    for (const v of VOLUMES) {
+      expect(v.w).toBeGreaterThanOrEqual(24);
+      expect(v.h).toBeGreaterThan(v.name.length * 5.5);
+    }
+  });
+});
+
+describe('the way up the mountain', () => {
+  const SIZES: [w: number, h: number, head: number, wide: boolean, face: number][] = [[320, 640, 250, false, 46], [390, 600, 210, false, 46], [820, 470, 40, true, 50], [1080, 470, 40, true, 50]];
+  it('leads through 15 stations inside the picture, each higher than the one three before', () => {
+    for (const [w, h, head, wide] of SIZES) {
+      const { stations } = wayUp(w, h, head, wide);
+      expect(stations).toHaveLength(16);
+      for (const [i, [x, y]] of stations.entries()) {
+        expect(x).toBeGreaterThan(0);
+        expect(x).toBeLessThan(w);
+        expect(y).toBeLessThan(h);
+        if (i > 3) expect(y, `${w}: ${i}`).toBeLessThan(stations[i - 3][1]);
+      }
+    }
+  });
+  it('has a place for everyone, and no name lies on a face or on another name', () => {
+    for (const [w, h, head, wide, face] of SIZES)
+      for (let n = 0; n < 40; n++) {
+        const people = Array.from({ length: 1 + (n % 12) }, (_, i) => ({ id: `p${i}`, label: i ? `Name ${i}` : 'Du', n: (n * 7 + i * i * 3) % 16, live: i % 4 === 1 }));
+        const way = wayUp(w, h, head, wide);
+        const { places, labels, more } = arrange(way, people, face, 9, head, (t) => t.length * 8.4);
+        expect(places.size).toBe(people.length);
+        expect([...places.values()].filter((p) => p.hidden).length).toBe(more.reduce((sum, m) => sum + m.n, 0));
+        const boxes = labels.map((l) => { const wide = l.text.length * 8.4; return [l.ends ? l.x - wide : l.x, l.y, l.ends ? l.x : l.x + wide, l.y + 20]; });
+        const faces = people.filter((p) => !places.get(p.id)!.hidden).map((p) => { const [x, y] = way.stations[p.n]; const at = x + places.get(p.id)!.dx; return [at - face / 2, y - lift(face) - face / 2, at + face / 2, y - lift(face) + face / 2]; });
+        for (const [i, a] of boxes.entries()) for (const b of [...boxes.slice(i + 1), ...faces]) expect(a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1], `${w}, ${n}: ${labels[i].text}`).toBe(false);
+      }
+  });
+});
+
+describe('the pictures of the months', () => {
+  it('can all be drawn, small enough and without a wrong number', () => {
+    const scenes = [janJun1, julDec1, janJun2, julDec2].flat();
+    expect(scenes).toHaveLength(24);
+    for (const s of scenes) {
+      const layers = s.draw(new Paint('test'));
+      const all = layers.map((l) => l.s).join('');
+      expect(all, s.text).not.toMatch(/NaN|undefined|Infinity/);
+      expect(all.length, s.text).toBeLessThan(260_000);
+      expect(s.ref, s.text).toMatch(/\d/);
+      // What moves does so as a whole layer, and there are only a few of them.
+      expect(layers.filter((l) => l.move).length, s.text).toBeLessThanOrEqual(9);
+    }
   });
 });
 
