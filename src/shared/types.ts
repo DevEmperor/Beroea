@@ -1,4 +1,5 @@
 // What the server and the app exchange.
+import { DEFAULT_START } from './plan.ts';
 
 /** [plan day 0–359, read 0/1, when it was set (ms), calendar date it was read on "2027-01-05"] */
 export type Tick = [day: number, done: 0 | 1, at: number, on: string];
@@ -31,7 +32,9 @@ export interface Prefs {
   watchword: boolean;
   videos: boolean;
   quiz: boolean;
-  /** First plan month that counts, for people who join later. */
+  /** The month in which the plan begins (see monthNumber in plan.ts). */
+  start: number;
+  /** First plan month that counts, for people who join a running plan. */
   startMonth: number;
   /** Steps of the getting-started list that were done or put away. */
   hints: string[];
@@ -46,6 +49,7 @@ export const DEFAULT_PREFS: Prefs = {
   watchword: true,
   videos: true,
   quiz: true,
+  start: DEFAULT_START,
   startMonth: 0,
   hints: [],
   seenMonth: -1,
@@ -94,6 +98,8 @@ export interface Member {
   color: string;
   role: Role;
   joined: number;
+  /** When their plan begins, null when they do not share. */
+  start: number | null;
   startMonth: number;
   share: 0 | 1;
   /** Read days as bits, base64 (45 bytes). Empty when not shared. */

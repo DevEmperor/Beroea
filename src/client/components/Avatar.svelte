@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onColor } from '../lib/color.ts';
+  import { onColor } from '../../shared/color.ts';
 
   /** `live`: is reading right now. */
   let { name, color, live = false, size = 38 }: { name: string; color: string; live?: boolean; size?: number } = $props();

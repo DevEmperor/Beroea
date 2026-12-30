@@ -136,6 +136,14 @@ export async function verifyPassword(password: string, stored: string): Promise<
 /** Compared against when there is no such account, so the answer takes equally long. */
 export const DUMMY_HASH = `pbkdf2-sha256$${PBKDF2_ITERATIONS}$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=`;
 
+export function validZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
 /** Date and time of day in a time zone: { date: "2027-02-09", time: "06:30", y, m, d }. */
 export function localTime(at: number, tz: string): { date: string; time: string; y: number; m: number; d: number } {
   let parts: Intl.DateTimeFormatPart[];

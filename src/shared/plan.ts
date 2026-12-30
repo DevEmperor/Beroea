@@ -3,8 +3,22 @@ import planText from '../../data/plan.txt?raw';
 
 /** Average reading speed in words per minute, used for "about 9 minutes". */
 export const WPM = 200;
-export const FIRST_YEAR = 2027;
 export const DAYS_PER_MONTH = 15;
+
+/**
+ * The plan has 24 months without a year. Everyone chooses in which month theirs begins. Such a month is
+ * kept as one number, counted from January of the year 0: January 2027 is 2027 × 12.
+ */
+export const monthNumber = (year: number, m: number): number => year * 12 + m - 1;
+/** `m` is 1–12. */
+export const monthFrom = (n: number): { year: number; m: number } => ({ year: Math.floor(n / 12), m: (n % 12) + 1 });
+export const DEFAULT_START = monthNumber(2027, 1);
+/** What may be chosen at all. */
+export const FIRST_START = monthNumber(2020, 1);
+export const LAST_START = monthNumber(2099, 12);
+
+/** The month a plan begins in when nobody has chosen one: this one in its first days, otherwise the next. */
+export const suggestedStart = (year: number, m: number, d: number): number => monthNumber(year, m) + (d <= 5 ? 0 : 1);
 
 export interface Book {
   name: string;
@@ -31,9 +45,6 @@ export interface PlanDay {
   id: number;
   /** 0–23 */
   month: number;
-  year: number;
-  /** 1–12 */
-  m: number;
   /** 1–15 */
   d: number;
   /** "1. Mose 1–4", "Psalm 1–6" */
@@ -44,9 +55,8 @@ export interface PlanDay {
   minutes: number;
 }
 export interface PlanMonth {
+  /** 0–23 */
   id: number;
-  year: number;
-  m: number;
   theme: string;
 }
 
@@ -90,16 +100,15 @@ export function parseReading(text: string): PlanDay['parts'] {
     .trim()
     .split('\n')
     .forEach((line, month) => {
-      const [ym, theme, readings] = line.split('|');
-      const [year, m] = ym.split('-').map(Number);
-      MONTHS.push({ id: month, year, m, theme });
+      const [, theme, readings] = line.split('|');
+      MONTHS.push({ id: month, theme });
       readings.split(';').forEach((text, i) => {
         const id = DAYS.length;
         const parts = parseReading(text);
         const chapters = parts.flatMap((p) => Array.from({ length: p.to - p.from + 1 }, (_, k) => BOOKS[p.book].start + p.from - 1 + k));
         for (const c of chapters) CHAPTERS[c].day = id;
         const words = chapters.reduce((a, c) => a + CHAPTERS[c].words, 0);
-        DAYS.push({ id, month, year, m, d: i + 1, title: text.replace(/Psalmen/g, 'Psalm'), parts, chapters, words, minutes: Math.max(1, Math.round(words / WPM)) });
+        DAYS.push({ id, month, d: i + 1, title: text.replace(/Psalmen/g, 'Psalm'), parts, chapters, words, minutes: Math.max(1, Math.round(words / WPM)) });
       });
     });
 })();
@@ -120,17 +129,14 @@ export interface DayInfo {
   due: number;
 }
 
-/** Where a calendar date stands in the plan. `m` is 1–12. */
-export function planAt(year: number, m: number, d: number): DayInfo {
-  const month = (year - FIRST_YEAR) * 12 + m - 1;
+/** Where a calendar date stands in a plan that begins in the month `start`. `m` is 1–12. */
+export function planAt(start: number, year: number, m: number, d: number): DayInfo {
+  const month = monthNumber(year, m) - start;
   const inside = month >= 0 && month < MONTHS.length;
   const day = inside && d <= DAYS_PER_MONTH ? DAYS[month * DAYS_PER_MONTH + d - 1] : null;
   const due = month < 0 ? 0 : Math.min(DAYS.length, month * DAYS_PER_MONTH + Math.min(d, DAYS_PER_MONTH));
   return { month, d, day, due };
 }
-
-export const chapterLabel = (c: Chapter): string => `${BOOKS[c.book].name} ${c.chapter}`;
-export const dayDate = (day: PlanDay): string => `${day.d}. ${MONTH_NAMES[day.m - 1]} ${day.year}`;
 
 /** How long someone counts as reading after "Jetzt lesen": twice the reading time, 15 to 60 minutes. */
 export const readingSpan = (minutes: number): number => Math.min(60, Math.max(15, Math.round(minutes * 2)));

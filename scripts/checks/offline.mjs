@@ -55,12 +55,12 @@ await sleep(400);
 await b.send('ServiceWorker.deliverPushMessage', {
   origin: BASE,
   registrationId: registration.registrationId,
-  data: JSON.stringify({ title: 'Miriam liest gerade', body: 'Hiob 1–5, etwa 10 Minuten', tag: 'start-x', url: '/?lesen=23', action: 'Mitlesen' }),
+  data: JSON.stringify({ title: 'Miriam liest gerade', body: 'Hiob 1–5, etwa 10 Minuten', tag: 'start-x', url: '/?read=23', action: 'Mitlesen' }),
 });
 await sleep(700);
 const shown = await b.evaluate(`navigator.serviceWorker.ready.then((r) => r.getNotifications()).then((n) => n.map((x) => x.title + ' | ' + x.body + ' | ' + x.data?.url).join())`);
-check('a push message becomes a notification', shown === 'Miriam liest gerade | Hiob 1–5, etwa 10 Minuten | /?lesen=23', shown);
-await b.go('/?lesen=23', 1100);
+check('a push message becomes a notification', shown === 'Miriam liest gerade | Hiob 1–5, etwa 10 Minuten | /?read=23', shown);
+await b.go('/?read=23', 1100);
 check('its link opens the reading', await b.evaluate(`document.querySelector('dialog[open] h2')?.textContent === 'Hiob 1–5' && location.search === ''`));
 const odd = b.errors.filter((e) => !/ERR_INTERNET_DISCONNECTED|WebSocket/.test(e));
 check('nothing else in the console', !odd.length, odd.slice(0, 2).join(' | ').slice(0, 300));

@@ -1,12 +1,14 @@
 import { BOOKS, CHAPTERS, DAYS, type PlanDay } from '../../shared/plan.ts';
 
-const plain = (s: string) =>
+const bare = (s: string) =>
   s
-    .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/ß/g, 'ss')
     .replace(/[.\s]+/g, '');
+const plain = (s: string) => bare(s.toLowerCase());
+/** "Römer" is also found as "roemer". */
+const spelled = (s: string) => bare(s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue'));
 
 /** Other names people type. */
 const ALIASES: Record<string, string> = {
@@ -15,20 +17,35 @@ const ALIASES: Record<string, string> = {
   hld: 'hoheslied', ijob: 'hiob', job: 'hiob', jona: 'jona', esr: 'esra', ezechiel: 'hesekiel', ez: 'hesekiel', phm: 'philemon', phil: 'philipper', joh: 'johannes', matt: 'matthaus',
 };
 
-/** "Röm 8", "1. kor 13", "hiob" → the readings that contain it. */
-export function findReadings(query: string): PlanDay[] {
+function booksFor(name: string): number[] {
+  const wanted = ALIASES[plain(name)] ?? plain(name);
+  if (!wanted) return [];
+  const exact = BOOKS.findIndex((b) => [plain(b.name), spelled(b.name), plain(b.abbr)].includes(wanted));
+  if (exact >= 0) return [exact];
+  // "kor" finds both letters to the Corinthians, "gene" the first book of Moses.
+  const others = new Set(Object.entries(ALIASES).filter(([a]) => a.startsWith(wanted)).map(([, b]) => b));
+  return BOOKS.flatMap((b, i) => {
+    const names = [plain(b.name), spelled(b.name)];
+    return names.some((n) => n.startsWith(wanted) || n.replace(/^\d/, '').startsWith(wanted)) || others.has(names[0]) ? [i] : [];
+  });
+}
+
+/**
+ * "r" → the books that begin so, to choose from. As soon as only one is left ("röm"), or a chapter is named
+ * ("kor 13"), the readings that contain it.
+ */
+export function searchPlan(query: string): { books: number[]; days: PlanDay[] } {
   const m = /^\s*(\d?\s*\.?\s*[^\d]*?)\s*(\d+)?\s*(?:[,:.-].*)?$/.exec(query);
-  const name = plain(m?.[1] ?? '');
-  if (!name || (name.length < 2 && !/^\d/.test(name))) return [];
-  const chapter = m?.[2] ? Number(m[2]) : null;
-  const wanted = ALIASES[name] ?? name;
-  const exact = BOOKS.findIndex((b) => plain(b.name) === wanted || plain(b.abbr) === wanted);
-  const books = exact >= 0 ? [exact] : BOOKS.flatMap((b, i) => (plain(b.name).startsWith(wanted) || plain(b.name).replace(/^\d/, '').startsWith(wanted) ? [i] : []));
+  // "1" is the beginning of "1. Mose", not a chapter.
+  const named = /\p{L}/u.test(m?.[1] ?? '');
+  const books = booksFor(named ? m![1] : query);
+  const chapter = named && m![2] ? Number(m![2]) : null;
+  if (chapter === null && books.length > 1) return { books, days: [] };
   const days = new Set<number>();
   for (const i of books) {
     const b = BOOKS[i];
     if (chapter === null) for (let c = 0; c < b.words.length; c++) days.add(CHAPTERS[b.start + c].day);
     else if (chapter >= 1 && chapter <= b.words.length) days.add(CHAPTERS[b.start + chapter - 1].day);
   }
-  return [...days].sort((a, b) => a - b).map((d) => DAYS[d]);
+  return { books: [], days: [...days].sort((a, b) => a - b).map((d) => DAYS[d]) };
 }

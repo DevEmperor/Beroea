@@ -18,6 +18,6 @@
   ],
   "shortcuts": [
     { "name": "Plan", "url": "/plan" },
-    { "name": "Gruppe", "url": "/gruppe" }
+    { "name": "Gruppe", "url": "/group" }
   ]
 }

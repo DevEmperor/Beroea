@@ -31,7 +31,7 @@
       sessionStorage.removeItem('beroea.invite');
       sessionStorage.removeItem('beroea.invite.name');
       await store.refresh();
-      navigate('/gruppe', { replace: true });
+      navigate('/group', { replace: true });
       toast(`Du bist jetzt in ${info!.name}`);
     } catch (e) {
       wrong = errorText(e);
@@ -48,9 +48,9 @@
     <p>{list(info.people.slice(0, 4).map((p) => p.name))}{info.people.length > 4 ? ' und andere' : ''} {info.people.length === 1 ? 'liest' : 'lesen'} die ganze Bibel in zwei Jahren, vom 1. bis zum 15. jedes Monats etwa zehn Minuten am Tag.</p>
     <p class="wrong" role="alert">{wrong}</p>
     <div class="acts">
-      {#if member}<a class="btn main" href="/gruppe">Du bist schon dabei, weiter zur Gruppe</a>
+      {#if member}<a class="btn main" href="/group">Du bist schon dabei, weiter zur Gruppe</a>
       {:else if store.phase === 'ready'}<button class="btn main wide" disabled={busy} onclick={join}>Beitreten</button>
-      {:else}<a class="btn main" href="/registrieren">Konto anlegen und beitreten</a><a class="btn" href="/anmelden">Ich habe schon ein Konto</a>{/if}
+      {:else}<a class="btn main" href="/register">Konto anlegen und beitreten</a><a class="btn" href="/login">Ich habe schon ein Konto</a>{/if}
     </div>
   {:else if wrong}
     <h1 tabindex="-1">Einladung</h1>

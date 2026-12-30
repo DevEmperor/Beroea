@@ -47,7 +47,7 @@ await first.shot('update-notice.png');
 await first.click('.toast button', 'Neu laden', { wait: 3500 });
 check('after "Neu laden" the notice is gone and stays away', (await first.evaluate(NOTICE)) === 0);
 if (LOCAL) {
-  await first.go('/einstellungen', 1500);
+  await first.go('/settings', 1500);
   const text = await first.text();
   check('the settings show the new version', text.includes(`Version ${version}`), /Version [\d.]+/.exec(text)?.[0]);
 }

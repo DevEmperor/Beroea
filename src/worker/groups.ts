@@ -1,9 +1,10 @@
+import { MONTHS, planAt } from '../shared/plan.ts';
 import { LIMITS, type Role } from '../shared/types.ts';
 import { requireUser } from './auth.ts';
 import { publish } from './channel.ts';
 import type { Env } from './env.ts';
 import { clientIp, rateLimit } from './limits.ts';
-import { HttpError, json, randomId, readJson, str } from './util.ts';
+import { HttpError, json, localTime, randomId, readJson, str } from './util.ts';
 
 /** Everyone who shares a group with this person, including the person. */
 export async function groupMates(env: Env, userId: string): Promise<string[]> {
@@ -35,6 +36,22 @@ export async function leaveAllGroups(env: Env, userId: string): Promise<string[]
   return mates;
 }
 
+/**
+ * Friends read the same on the same day. So whoever has not read anything yet begins when the person who
+ * runs the group began. In a plan that is under way they start with the current month, the earlier ones do
+ * not count as open.
+ */
+async function beginWith(env: Env, groupId: string, userId: string): Promise<void> {
+  const owner = await env.DB.prepare("SELECT u.plan_start AS start FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND m.role = 'owner'").bind(groupId).first<{ start: number }>();
+  const me = await env.DB.prepare('SELECT tz, prefs, plan_start FROM users u WHERE id = ? AND NOT EXISTS (SELECT 1 FROM ticks t WHERE t.user_id = u.id AND t.done = 1)').bind(userId).first<{ tz: string; prefs: string; plan_start: number }>();
+  if (!owner || !me || me.plan_start === owner.start) return;
+  const now = Date.now();
+  const local = localTime(now, me.tz);
+  const startMonth = Math.min(MONTHS.length - 1, Math.max(0, planAt(owner.start, local.y, local.m, local.d).month));
+  const prefs = JSON.stringify({ ...JSON.parse(me.prefs || '{}'), start: owner.start, startMonth });
+  await env.DB.prepare('UPDATE users SET plan_start = ?, start_month = ?, prefs = ?, prefs_at = ? WHERE id = ?').bind(owner.start, startMonth, prefs, now, userId).run();
+}
+
 const INVITE_RE = /^[A-Za-z0-9]{16,32}$/;
 
 /** Joins the group behind an invitation. Joining twice is no error. */
@@ -46,6 +63,7 @@ export async function joinGroup(env: Env, userId: string, code: string): Promise
   if (g.n >= LIMITS.membersPerGroup) throw new HttpError(409, 'group-full');
   await checkGroupCount(env, userId);
   await env.DB.prepare("INSERT OR IGNORE INTO members (group_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)").bind(g.id, userId, Date.now()).run();
+  await beginWith(env, g.id, userId);
   await publish(env, await membersOf(env, g.id), [{ t: 'sync' }]);
   return g.id;
 }

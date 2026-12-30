@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0 – 2026-12-30
+
+- **Begin when you like.** The plan is no longer tied to 2027 and 2028. It takes two years from the month you choose in the settings. Whoever joins a group begins in the same month as the group, and a group page points out when somebody's plan runs apart.
+- **Two years at a glance.** 24 months with a bar each replace the drawn page edge at the top, which was hard to read. A tap on a month opens it. The page "Plan" shows one month at a time.
+- **The app icon takes on your colour**, on the home screen, in the tab and in notifications. Installed apps follow within a few days in Chrome. On an iPhone the app has to be added to the home screen again.
+- A colour picker of its own instead of the one of the system, with the colours used last. The colours have plain names.
+- Search offers books from the first letter on, finds "roemer" as well, and is as wide as the page.
+- The start page no longer moves by itself. Tapping a month shows what is read then.
+- The bar at the bottom no longer jumps on phones when changing pages.
+- Something a friend does at the very moment the page fetches the latest state no longer gets lost until the next time.
+- Phones are offered to put Beröa on the home screen.
+- After signing up, Beröa points to the spam folder for the e-mail that confirms the address.
+- Addresses of the pages are English (`/register`, `/settings`). The old ones still work.
+
 ## 1.0.1 – 2026-12-30
 
 - Links are no longer underlined with a thick bar in Firefox.

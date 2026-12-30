@@ -16,6 +16,9 @@ for (const [i, p] of PEOPLE.entries()) {
 }
 const [jonas, miriam, tobias, lea, max] = people;
 
+// Everyone who joins takes over the beginning of whoever runs the group: January 2027.
+const START = 2027 * 12;
+await jonas.call('POST', 'sync', { prefs: { value: { start: START }, at: Date.now() } });
 const { json: g } = await jonas.call('POST', 'groups', { name: 'Hauskreis Mitte' });
 const code = (await jonas.call('GET', 'state')).json.groups[0].invite;
 for (const c of [miriam, tobias, lea, max]) await c.call('POST', `invites/${code}`);
@@ -31,11 +34,11 @@ await jonas.call('POST', 'sync', {
   ticks: ticks(range(0, 23, [11, 13, 19]), 20 * HOUR, (d) => (d % 5 === 3 ? 1 : 0)),
   quiz: range(0, 22, [4, 9, 11, 13, 15, 19]).map((d, i) => [d, 2 + (i % 3 ? 1 : 2), 4, now - 100_000 + i]),
   own: [{ id: 'own-galater', title: 'Galater', book: 47, total: 6, read: 3, active: 1, deleted: 0, created: now - HOUR, finished: null, at: now - HOUR }],
-  prefs: { value: { hints: ['tool', 'home', 'steps-away'] }, at: now },
+  prefs: { value: { startMonth: 0, hints: ['start', 'tool', 'steps-away'] }, at: now },
 });
 await miriam.call('POST', 'sync', { ticks: ticks(range(0, 23), 22 * HOUR), quiz: range(0, 20).map((d) => [d, 3, 4, now]) });
 await tobias.call('POST', 'sync', { ticks: ticks(range(0, 24), 0.7 * HOUR), quiz: range(0, 24).map((d) => [d, d % 4 ? 3 : 4, 4, now]) });
 await lea.call('POST', 'sync', { ticks: ticks(range(0, 17, [3, 8]), 60 * HOUR) });
 await max.call('PATCH', 'me', { share: 0 });
 await miriam.call('POST', 'reading', { day: 23 });
-console.log(`Group ${g.group}, invitation /einladung/${code}`);
+console.log(`Group ${g.group}, invitation /invite/${code}`);

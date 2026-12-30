@@ -34,7 +34,9 @@ export async function sendMail(env: Env, to: string, mail: Mail, kind: MailKind)
     return true;
   }
   try {
-    await env.EMAIL.send({ to, from: parseFrom(env.EMAIL_FROM), subject: mail.subject, text: mail.text, html: mail.html });
+    const sent = await env.EMAIL.send({ to, from: parseFrom(env.EMAIL_FROM), subject: mail.subject, text: mail.text, html: mail.html });
+    // The number under which Cloudflare lists it (Email Service, Activity log), without the address.
+    console.log(`E-mail handed over (${kind})`, sent?.messageId ?? '');
     return true;
   } catch (e) {
     console.error('E-mail failed', e);

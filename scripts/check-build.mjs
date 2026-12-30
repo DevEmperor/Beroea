@@ -31,7 +31,7 @@ if (problems.length) console.warn('Possibly missing in older browsers:\n  ' + pr
 
 const errors = [];
 if (kb > BUDGET_KB) errors.push('The first visit exceeds its budget.');
-const months = assets.filter((f) => /^20\d\d-\d\d-.*\.js$/.test(f)).length;
+const months = assets.filter((f) => /^month-\d\d-.*\.js$/.test(f)).length;
 if (months !== 24) errors.push(`${months} quiz files instead of 24.`);
 if (!existsSync(join(dist, 'sw.js')) || /__(?:PRECACHE|VERSION)__/.test(readFileSync(join(dist, 'sw.js'), 'utf8'))) errors.push('The service worker is missing or not filled in.');
 if (assets.some((f) => f.endsWith('.map'))) errors.push('Source maps would be published.');

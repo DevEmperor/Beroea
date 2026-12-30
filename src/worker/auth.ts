@@ -1,11 +1,11 @@
-import { MONTHS, planAt } from '../shared/plan.ts';
+import { suggestedStart } from '../shared/plan.ts';
 import { LIMITS, type Me } from '../shared/types.ts';
 import { channel, publish } from './channel.ts';
 import { accountMail, sendMail, type MailKind } from './email.ts';
 import type { Env } from './env.ts';
 import { joinGroup, leaveAllGroups } from './groups.ts';
 import { clientIp, daily, dailyByNetwork, rateLimit } from './limits.ts';
-import { HttpError, DUMMY_HASH, hashPassword, json, localTime, parseCookies, randomId, randomToken, isLocal, readJson, sha256, str, verifyPassword } from './util.ts';
+import { HttpError, DUMMY_HASH, hashPassword, json, localTime, parseCookies, randomId, randomToken, isLocal, readJson, sha256, str, validZone, verifyPassword } from './util.ts';
 
 const COOKIE = 'beroea_session';
 const DAY = 24 * 3600 * 1000;
@@ -26,6 +26,7 @@ export interface User {
   n_remind: 0 | 1;
   remind_at: string;
   tz: string;
+  plan_start: number;
   start_month: number;
   prefs: string;
   prefs_at: number;
@@ -33,7 +34,7 @@ export interface User {
 }
 /** Everything but the password hash, which leaves the database only where a password is checked. */
 export const USER_COLUMNS =
-  'u.id, u.email, u.pending_email, u.name, u.email_verified, u.color, u.share, u.quiet, u.n_start, u.n_done, u.n_remind, u.remind_at, u.tz, u.start_month, u.prefs, u.prefs_at, u.created_at';
+  'u.id, u.email, u.pending_email, u.name, u.email_verified, u.color, u.share, u.quiet, u.n_start, u.n_done, u.n_remind, u.remind_at, u.tz, u.plan_start, u.start_month, u.prefs, u.prefs_at, u.created_at';
 
 function cookie(req: Request, value: string, maxAgeSec: number): string {
   const secure = isLocal(new URL(req.url)) ? '' : '; Secure';
@@ -110,7 +111,7 @@ async function sendLink(env: Env, req: Request, kind: MailKind, user: Pick<User,
     env.DB.prepare('INSERT INTO tokens (token_hash, user_id, kind, expires_at) VALUES (?, ?, ?, ?)').bind(await sha256(token), user.id, kind, Date.now() + TTL[kind]),
   ]);
   // The token stands behind the #, so it never reaches a server log.
-  const url = `${env.APP_URL || new URL(req.url).origin}/${kind === 'reset' ? 'neues-passwort' : 'bestaetigen'}#${token}`;
+  const url = `${env.APP_URL || new URL(req.url).origin}/${kind === 'reset' ? 'reset-password' : 'confirm'}#${token}`;
   return sendMail(env, to, accountMail(kind, user.name, url, env.SUPPORT_EMAIL), kind);
 }
 
@@ -164,13 +165,13 @@ export async function handleAuth(req: Request, env: Env, ctx: ExecutionContext, 
     if (!(await dailyByNetwork(env, req, 'register', LIMITS.accountsPerNetworkAndDay))) throw new HttpError(429, 'too-many-today');
     const color = typeof body.color === 'string' && COLOR_RE.test(body.color) ? body.color : '#c4252d';
     const user = { id: randomId(), name };
-    // Whoever joins later starts with the month they join in, not with everything open since January 2027.
-    const tz = typeof body.tz === 'string' ? body.tz.slice(0, 60) : 'Europe/Berlin';
+    // Can be changed in the settings. With an invitation the plan of the group counts (joinGroup).
+    const tz = typeof body.tz === 'string' && body.tz.length < 60 && validZone(body.tz) ? body.tz : 'Europe/Berlin';
     const local = localTime(Date.now(), tz);
-    const startMonth = Math.min(MONTHS.length - 1, Math.max(0, planAt(local.y, local.m, local.d).month));
+    const start = suggestedStart(local.y, local.m, local.d);
     try {
-      await env.DB.prepare('INSERT INTO users (id, email, name, pw_hash, color, start_month, prefs, consent_at, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)')
-        .bind(user.id, email, name, await hashPassword(password), color, startMonth, JSON.stringify({ startMonth }), Date.now())
+      await env.DB.prepare('INSERT INTO users (id, email, name, pw_hash, color, plan_start, prefs, tz, consent_at, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)')
+        .bind(user.id, email, name, await hashPassword(password), color, start, JSON.stringify({ start }), tz, Date.now())
         .run();
     } catch (e) {
       // Two sign-ups with the same address at the same moment.

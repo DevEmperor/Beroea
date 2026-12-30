@@ -1,4 +1,4 @@
-import { MONTHS, type PlanDay } from '../../shared/plan.ts';
+import type { PlanDay } from '../../shared/plan.ts';
 
 export type Question =
   | { type: 'choice'; q: string; options: string[]; answer: number; ref: string; why: string }
@@ -9,8 +9,7 @@ const FILES = import.meta.glob<{ day: number; reading: string; questions: Questi
 
 /** The questions of one reading. A month is loaded when it is needed. */
 export async function questionsFor(day: PlanDay): Promise<Question[]> {
-  const m = MONTHS[day.month];
-  const file = await FILES[`../../../data/quiz/${m.year}-${String(m.m).padStart(2, '0')}.json`]();
+  const file = await FILES[`../../../data/quiz/month-${String(day.month + 1).padStart(2, '0')}.json`]();
   return file[day.d - 1].questions;
 }
 /** Fetches a month in advance, so the quiz is there without a connection as well. */

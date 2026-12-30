@@ -19,6 +19,14 @@ The page works on its own copy of everything. A tick counts at once, is kept in 
 
 "Is reading" is an entry with an end time (twice the reading time, 15 to 60 minutes). Nothing has to stay open for it, so it is also shown while the reader's phone lies on the table.
 
+### When the plan begins
+
+`data/plan.txt` has 24 months without a year. Everyone has a month in which their plan begins, kept as one number (`monthNumber` in `src/shared/plan.ts`). `planAt(start, year, month, day)` says where a date stands. A second setting, `startMonth`, leaves out earlier months for people who join a plan that is under way.
+
+### The icon in someone's colour
+
+`scripts/build-icons.mjs` writes the icons as PNG files with a table of 256 colours and notes how much of the page edge is in each of them. For another colour the Worker replaces only that table (`src/worker/icons.ts`, addresses like `/icon/2060c9/192.png`). `/manifest.webmanifest` always has the same address, because Chrome may stop updating an installed app when it moves. The server fills in the icons in the colour of the person signed in.
+
 ### What others may see
 
 The server decides, not the page (`src/worker/state.ts`). Members of the same group see name, colour, read days and the last reading. With "share" off they see only name and colour. A quiet reading is not told to anyone, neither live nor as a notification.
@@ -38,7 +46,7 @@ On the local server a date can be pretended, to look at any day of the plan. In 
 localStorage.setItem('beroea.now', '2027-02-09T06:40'); // and reload
 ```
 
-Texts in the app are German. Code, comments and documents are English.
+Texts in the app are German. Code, addresses of pages, comments and documents are English.
 
 ## Checks in the browser
 
@@ -75,7 +83,7 @@ If you change the app, the licence (AGPL) asks you to publish your version of th
 
 ## Releasing
 
-1. Run the checks above.
+1. Run the checks above. After a change to `scripts/icons/` run `node scripts/build-icons.mjs` first (needs librsvg and ImageMagick).
 2. Raise `version` in `package.json`, describe the change in `CHANGELOG.md`, take new pictures with `shots.mjs` if the look has changed, and read the README again.
 3. Commit, tag `v<version>`, push both, create a GitHub release.
 4. `npx wrangler whoami`, `npm run db:migrate:remote` if there is a new migration, `npm run deploy`.

@@ -4,8 +4,8 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig, type Plugin } from 'vite';
 
-/** The quiz of a month (assets/2027-01-….js) is loaded when it is needed, not with the first visit. */
-const ON_DEMAND = /^assets\/20\d\d-\d\d-/;
+/** The quiz of a month (assets/month-01-….js) is loaded when it is needed, not with the first visit. */
+const ON_DEMAND = /^assets\/month-\d\d-/;
 
 /** Emits the service worker with the list of all built files, so the app works offline after the first visit. */
 function serviceWorker(): Plugin {
@@ -15,7 +15,7 @@ function serviceWorker(): Plugin {
     generateBundle(_options, bundle) {
       if (this.environment?.name !== 'client') return;
       const built = Object.keys(bundle).filter((f) => !f.endsWith('.map') && !f.startsWith('.') && f !== 'index.html' && !ON_DEMAND.test(f));
-      const pub = readdirSync(new URL('./public', import.meta.url)).filter((f) => !f.startsWith('_') && f !== 'og.png' && f !== 'robots.txt');
+      const pub = readdirSync(new URL('./public', import.meta.url)).filter((f) => !f.startsWith('_') && !['og.png', 'robots.txt', 'manifest.webmanifest'].includes(f));
       const files = ['/', ...built.map((f) => '/' + f), ...pub.map((f) => '/' + f)];
       const source = readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8').replace('"__PRECACHE__"', JSON.stringify(files)).replace('__VERSION__', Date.now().toString(36));
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });

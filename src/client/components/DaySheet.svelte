@@ -3,7 +3,8 @@
   import Check from '@lucide/svelte/icons/check';
   import Help from '@lucide/svelte/icons/circle-question-mark';
   import Play from '@lucide/svelte/icons/play';
-  import { dayDate, DAYS } from '../../shared/plan.ts';
+  import { DAYS } from '../../shared/plan.ts';
+  import { dayDate } from '../lib/schedule.svelte.ts';
   import { chapterUrl, videoFor } from '../lib/bible.ts';
   import { today } from '../lib/clock.svelte.ts';
   import { list, minutes } from '../lib/format.ts';

@@ -22,7 +22,7 @@
 </script>
 
 <div class="strip">
-  <a href="/gruppe">
+  <a href="/group">
     <span class="faces">{#each faces as m (m.id)}<Avatar name={m.name} color={m.color} live={now.includes(m)} size={32} />{/each}</span>
     <span>{text}</span>
   </a>

@@ -1,7 +1,7 @@
 <script lang="ts">
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { onMount } from 'svelte';
-  import { DAYS, dayDate, MONTH_NAMES, MONTHS } from '../../shared/plan.ts';
+  import { DAYS, MONTHS } from '../../shared/plan.ts';
   import type { Prefs } from '../../shared/types.ts';
   import NotifySettings from '../components/NotifySettings.svelte';
   import Segmented from '../components/Segmented.svelte';
@@ -10,8 +10,10 @@
   import { api, errorText } from '../lib/api.ts';
   import { BIBLESERVER, TOOLS, YOUVERSION, isPartial } from '../lib/bible.ts';
   import { device, motion, setDevice } from '../lib/device.svelte.ts';
-  import { endpoint, install } from '../lib/push.svelte.ts';
+  import { endpoint, install, isIos, openInstall } from '../lib/push.svelte.ts';
   import { navigate, openSheet, route } from '../lib/router.svelte.ts';
+  import { today } from '../lib/clock.svelte.ts';
+  import { dayDate, monthLabel, startChoices } from '../lib/schedule.svelte.ts';
   import { store } from '../lib/store.svelte.ts';
   import { toast } from '../lib/toasts.svelte.ts';
   import { update } from '../lib/update.svelte.ts';
@@ -42,27 +44,20 @@
     store.forget();
     navigate('/', { replace: true });
   }
-  async function resend() {
-    try {
-      await api('auth/resend', { method: 'POST' });
-      toast(`Wir haben noch einen Link an ${me.pendingEmail ?? me.email} geschickt`);
-    } catch (e) {
-      toast(errorText(e));
-    }
-  }
   function download() {
     const data = {
       name: me.name,
       email: me.email,
-      lesungen: [...store.ticks.values()].filter((t) => t[1]).sort((a, b) => a[0] - b[0]).map((t) => ({ lesung: DAYS[t[0]].title, vorgesehen: dayDate(DAYS[t[0]]), gelesenAm: t[3] })),
-      eigenesLesen: store.own.filter((o) => !o.deleted).map((o) => ({ titel: o.title, gelesen: o.read, von: o.total })),
-      quiz: [...store.quiz.values()].map((q) => ({ lesung: DAYS[q[0]].title, richtig: q[1], von: q[2] })),
-      gruppen: store.groups.map((g) => g.name),
-      einstellungen: { ...prefs, mitteilungen: me.notify, fortschrittZeigen: !!me.share, stillLesen: !!me.quiet },
+      planStart: monthLabel(prefs.start),
+      readings: [...store.ticks.values()].filter((t) => t[1]).sort((a, b) => a[0] - b[0]).map((t) => ({ reading: DAYS[t[0]].title, planned: dayDate(DAYS[t[0]]), readOn: t[3] })),
+      ownReading: store.own.filter((o) => !o.deleted).map((o) => ({ title: o.title, read: o.read, of: o.total })),
+      quiz: [...store.quiz.values()].map((q) => ({ reading: DAYS[q[0]].title, correct: q[1], of: q[2] })),
+      groups: store.groups.map((g) => g.name),
+      settings: { ...prefs, notifications: me.notify, showProgress: !!me.share, readQuietly: !!me.quiet },
     };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-    a.download = 'beroea-fortschritt.json';
+    a.download = 'beroea.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -78,12 +73,27 @@
           <span>Name</span>
           <input type="text" bind:value={name} maxlength="40" autocomplete="given-name" onchange={() => (name.trim() ? name.trim() !== me.name && set({ name }) : (name = me.name))} />
         </label>
-        <p class="lab">Farbe deines Buchschnitts</p>
+        <p class="lab">Deine Farbe</p>
         <Swatches value={me.color} change={(color) => set({ color })} />
+        {#if install.done}<p class="hint">{isIos() ? 'Das Icon auf dem Home-Bildschirm wechselt auf dem iPhone nicht von selbst. Lösche Beröa dort und füge es in Safari noch einmal hinzu.' : 'Das Icon auf dem Startbildschirm zieht nach, das kann ein paar Tage dauern.'}</p>{/if}
       </div>
     </section>
 
-    <section class="card" id="lesen">
+    <section class="card" id="plan">
+      <header><h2>Dein Plan</h2></header>
+      <label class="set" style:--words="190px"><span>Beginnt im<small>Er dauert zwei Jahre, bis {monthLabel(prefs.start + 23)}</small></span>
+        <select value={prefs.start} onchange={(e) => store.setStart(Number(e.currentTarget.value))}>
+          {#each startChoices(prefs.start) as n (n)}<option value={n}>{monthLabel(n)}</option>{/each}
+        </select></label>
+      {#if today().month > 0}
+        <label class="set" style:--words="190px"><span>Offenes zählt ab<small>Was davor liegt, musst du nicht nachholen</small></span>
+          <select value={prefs.startMonth} onchange={(e) => store.setPrefs({ startMonth: Number(e.currentTarget.value) })}>
+            {#each MONTHS.slice(0, Math.max(today().month, prefs.startMonth) + 1) as m (m.id)}<option value={m.id}>{monthLabel(prefs.start + m.id)}</option>{/each}
+          </select></label>
+      {/if}
+    </section>
+
+    <section class="card" id="reading">
       <header><h2>Womit du liest</h2></header>
       <div class="pad">
         <div class="opts" role="radiogroup" aria-label="Womit du liest">
@@ -103,10 +113,6 @@
             {#each Object.entries(YOUVERSION) as [id, n] (id)}<option value={id}>{n[1]}</option>{/each}
           </select></label>
       {/if}
-      <label class="set" style:--words="230px"><span>Dein Plan beginnt im<small>Was davor liegt, gilt nicht als offen</small></span>
-        <select value={prefs.startMonth} onchange={(e) => store.setPrefs({ startMonth: Number(e.currentTarget.value) })}>
-          {#each MONTHS as m (m.id)}<option value={m.id}>{MONTH_NAMES[m.m - 1]} {m.year}</option>{/each}
-        </select></label>
     </section>
 
     <section class="card">
@@ -122,7 +128,7 @@
   </div>
 
   <div>
-    <section class="card" id="mitteilungen">
+    <section class="card" id="notifications">
       <header><h2>Mitteilungen</h2></header>
       <NotifySettings />
     </section>
@@ -138,9 +144,9 @@
       <button class="set" onclick={() => openSheet({ kind: 'email' })}>
         <span>E-Mail-Adresse ändern<small class="mail">{me.pendingEmail ? `${me.pendingEmail} ist noch nicht bestätigt, bis dahin gilt ${me.email}` : `${me.email}${me.emailVerified ? '' : ', noch nicht bestätigt'}`}</small></span><ChevronRight />
       </button>
-      {#if !me.emailVerified || me.pendingEmail}<button class="set" onclick={resend}><span>Link zum Bestätigen noch einmal schicken</span></button>{/if}
+      {#if !me.emailVerified || me.pendingEmail}<button class="set" onclick={() => openSheet({ kind: 'confirm' })}><span>E-Mail-Adresse bestätigen<small>Der Link ist unterwegs, sieh auch im Spam-Ordner nach</small></span><ChevronRight /></button>{/if}
       <button class="set" onclick={() => openSheet({ kind: 'password' })}><span>Passwort ändern</span><ChevronRight /></button>
-      {#if !install.done}<button class="set" onclick={() => openSheet({ kind: 'install' })}><span>Auf den Startbildschirm legen</span><ChevronRight /></button>{/if}
+      {#if !install.done}<button class="set" onclick={openInstall}><span>Auf den Startbildschirm legen</span><ChevronRight /></button>{/if}
       <button class="set" onclick={download}><span>Fortschritt als Datei sichern</span></button>
       <button class="set" onclick={signOut}><span>Abmelden</span></button>
       <button class="set" onclick={() => openSheet({ kind: 'delete' })}><span>Konto löschen</span><ChevronRight /></button>
@@ -149,8 +155,8 @@
     <section class="card">
       <header><h2>Über Beröa</h2></header>
       <p class="pad soft">In Beröa forschten die Leute täglich in der Schrift, ob es sich so verhielte. So steht es in Apostelgeschichte 17, Vers 11.</p>
-      <a class="set" href="/impressum"><span>Impressum</span><ChevronRight /></a>
-      <a class="set" href="/datenschutz"><span>Datenschutz</span><ChevronRight /></a>
+      <a class="set" href="/imprint"><span>Impressum</span><ChevronRight /></a>
+      <a class="set" href="/privacy"><span>Datenschutz</span><ChevronRight /></a>
       <a class="set" href="https://github.com/DevEmperor/Beroea" target="_blank" rel="noopener noreferrer"><span>Quellcode auf GitHub</span></a>
       <a class="set" href="mailto:contact@devemperor.net"><span>Fragen oder Ideen<small>contact@devemperor.net</small></span></a>
       {#if update.available}
@@ -170,6 +176,9 @@
   .lab {
     font-weight: 600;
     margin-bottom: 9px;
+  }
+  .pad .hint {
+    margin-top: 8px;
   }
   .mail {
     overflow-wrap: anywhere;

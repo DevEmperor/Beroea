@@ -1,10 +1,10 @@
 <script lang="ts">
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
-  import impressum from '../../../legal/impressum.md?raw';
-  import datenschutz from '../../../legal/datenschutz.md?raw';
+  import imprint from '../../../legal/imprint.md?raw';
+  import privacy from '../../../legal/privacy.md?raw';
   import { back } from '../lib/router.svelte.ts';
 
-  let { page }: { page: 'impressum' | 'datenschutz' } = $props();
+  let { page }: { page: 'imprint' | 'privacy' } = $props();
 
   type Piece = { t: 'text' | 'b' | 'code' | 'br'; s: string } | { t: 'a'; s: string; href: string };
   type Block = { kind: 'h1' | 'h2' | 'p'; pieces: Piece[] } | { kind: 'ul'; items: Piece[][] };
@@ -22,7 +22,7 @@
     return out;
   }
   let blocks = $derived(
-    (page === 'impressum' ? impressum : datenschutz)
+    (page === 'imprint' ? imprint : privacy)
       .trim()
       .split(/\n\n+/)
       .map((b): Block => {

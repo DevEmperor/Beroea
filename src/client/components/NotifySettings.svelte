@@ -1,7 +1,6 @@
 <script lang="ts">
   import { errorText } from '../lib/api.ts';
-  import { disablePush, enablePush, push, testPush } from '../lib/push.svelte.ts';
-  import { openSheet } from '../lib/router.svelte.ts';
+  import { disablePush, enablePush, openInstall, push, testPush } from '../lib/push.svelte.ts';
   import { store } from '../lib/store.svelte.ts';
   import { toast } from '../lib/toasts.svelte.ts';
   import Switch from './Switch.svelte';
@@ -25,7 +24,7 @@
 {#if push.status === 'unsupported'}
   <p class="pad soft">Dieser Browser kann keine Mitteilungen anzeigen. Auf deinem Smartphone geht es.</p>
 {:else if push.status === 'home-screen'}
-  <button class="set" onclick={() => openSheet({ kind: 'install' })}>
+  <button class="set" onclick={() => openInstall()}>
     <span>Mitteilungen auf dem iPhone<small>Dafür muss Beröa auf dem Startbildschirm liegen. Hier steht, wie das geht.</small></span>
   </button>
 {:else}

@@ -1,7 +1,11 @@
-import { deflateRawSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
+import { crc32, deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { BOOKS, CHAPTERS, DAYS, MONTHS, planAt, readingSpan } from '../src/shared/plan.ts';
+import { iconShades, normalizeHex, hexToHsv, hsvToHex, SWATCHES } from '../src/shared/color.ts';
+import { BOOKS, CHAPTERS, DAYS, DEFAULT_START as START, MONTHS, planAt, readingSpan } from '../src/shared/plan.ts';
 import { packDays, unpackDays } from '../src/shared/types.ts';
+import palettes from '../src/worker/icon-palettes.json';
+import { recolor } from '../src/worker/icons.ts';
 import { cleanPrefs } from '../src/worker/state.ts';
 import { b64url, hashPassword, localTime, randomId, str, unb64url, verifyPassword } from '../src/worker/util.ts';
 import { parseWatchwords, unzipXml } from '../src/worker/watchword.ts';
@@ -18,11 +22,11 @@ describe('plan', () => {
     expect(CHAPTERS.at(-1)!.to).toBeCloseTo(1);
   });
   it('knows where a date stands', () => {
-    expect(planAt(2026, 12, 31)).toMatchObject({ month: -1, day: null, due: 0 });
-    expect(planAt(2027, 1, 1).day).toMatchObject({ id: 0, title: '1. Mose 1–4' });
-    expect(planAt(2027, 1, 20)).toMatchObject({ month: 0, day: null, due: 15 });
-    expect(planAt(2028, 12, 15).day!.id).toBe(359);
-    expect(planAt(2029, 1, 1)).toMatchObject({ day: null, due: 360 });
+    expect(planAt(START, 2026, 12, 31)).toMatchObject({ month: -1, day: null, due: 0 });
+    expect(planAt(START, 2027, 1, 1).day).toMatchObject({ id: 0, title: '1. Mose 1–4' });
+    expect(planAt(START, 2027, 1, 20)).toMatchObject({ month: 0, day: null, due: 15 });
+    expect(planAt(START, 2028, 12, 15).day!.id).toBe(359);
+    expect(planAt(START, 2029, 1, 1)).toMatchObject({ day: null, due: 360 });
   });
   it('keeps someone as reading for 15 to 60 minutes', () => {
     expect([1, 10, 17, 50].map(readingSpan)).toEqual([15, 20, 34, 60]);
@@ -43,6 +47,33 @@ describe('settings', () => {
     const p = cleanPrefs({ tool: 'x' as never, bibleserver: '"><script>', youversion: '73', startMonth: 99, hints: ['push', 'push', 'A<b>'], evil: 1 } as never);
     expect(p).toMatchObject({ tool: 'bibleserver', bibleserver: 'LUT', youversion: '73', startMonth: 0, hints: ['push'] });
     expect('evil' in p).toBe(false);
+    expect(cleanPrefs({ start: START + 5 }).start).toBe(START + 5);
+    for (const start of [1, 2027, 1e9, 24324.5, '24330']) expect(cleanPrefs({ start } as never).start).toBe(START);
+  });
+});
+
+describe('colours', () => {
+  it('are read and calculated', () => {
+    expect(normalizeHex(' #ABC ')).toBe('#aabbcc');
+    expect(normalizeHex('2060c9')).toBe('#2060c9');
+    expect(normalizeHex('blau')).toBeNull();
+    for (const [c] of [...SWATCHES, ['#000000'], ['#ffffff'], ['#808080']]) {
+      const { h, s, v } = hexToHsv(c);
+      expect(hsvToHex(h, s, v)).toBe(c);
+    }
+  });
+  it('give every icon its own colour table, with a valid checksum', () => {
+    for (const [file, palette] of Object.entries(palettes)) {
+      const png = new Uint8Array(readFileSync(new URL(`../public/${file}`, import.meta.url)));
+      expect(recolor(png, palette, '#c4252d'), file).toEqual(png);
+      const blue = recolor(png, palette, '#2060c9');
+      const length = new DataView(blue.buffer).getUint32(33);
+      expect(new DataView(blue.buffer).getUint32(41 + length)).toBe(crc32(blue.subarray(37, 41 + length)));
+      const table = Buffer.from(blue.subarray(41, 41 + length)).toString('hex');
+      const { top, side } = iconShades('#2060c9');
+      const all = new Set(table.match(/.{6}/g));
+      expect(all.has(top.slice(1)) && all.has(side.slice(1)), file).toBe(true);
+    }
   });
 });
 

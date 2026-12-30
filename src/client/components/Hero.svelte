@@ -4,11 +4,12 @@
   import Help from '@lucide/svelte/icons/circle-question-mark';
   import Play from '@lucide/svelte/icons/play';
   import UserPlus from '@lucide/svelte/icons/user-plus';
-  import { BOOKS, DAYS, MONTH_NAMES, type PlanDay } from '../../shared/plan.ts';
+  import { BOOKS, DAYS, MONTH_NAMES, WEEKDAYS, type PlanDay } from '../../shared/plan.ts';
   import { chapterUrl, readsWith, videoFor } from '../lib/bible.ts';
   import { clock, today } from '../lib/clock.svelte.ts';
   import { capital, minutes, word } from '../lib/format.ts';
   import { openSheet } from '../lib/router.svelte.ts';
+  import { firstDay, monthName } from '../lib/schedule.svelte.ts';
   import { openBefore, openThisMonth, store } from '../lib/store.svelte.ts';
   import { toast } from '../lib/toasts.svelte.ts';
   import Chapters from './Chapters.svelte';
@@ -27,7 +28,8 @@
   let url = $derived(day ? chapterUrl(store.prefs, day.chapters[0]) : null);
   let video = $derived(day && store.prefs.videos ? videoFor(day) : null);
   let open = $derived([...openBefore(), ...openThisMonth()]);
-  let daysLeft = $derived(Math.round((new Date(2027, 0, 1).getTime() - new Date(t.year, t.m - 1, t.d).getTime()) / 86_400_000));
+  let first = $derived(firstDay());
+  let daysLeft = $derived(Math.round((first.getTime() - new Date(t.year, t.m - 1, t.d).getTime()) / 86_400_000));
 
   /** Title and link of the current chapter of someone's own book. */
   let own = $derived.by(() => {
@@ -83,7 +85,7 @@
   {:else if t.month < 0 && !ahead}
     <p class="soft">{t.label}</p>
     <h1>{daysLeft === 1 ? 'Morgen geht es los' : `Noch ${word(daysLeft)} Tage`}</h1>
-    <p class="soft">Am Freitag, dem 1. Januar, beginnt der Plan mit {DAYS[0].title}</p>
+    <p class="soft">Am {WEEKDAYS[first.getDay()]}, dem 1. {MONTH_NAMES[first.getMonth()]}{first.getFullYear() > t.year + (daysLeft < 60 ? 1 : 0) ? ` ${first.getFullYear()}` : ''}, beginnt dein Plan mit {DAYS[0].title}</p>
     <div class="acts">
       {#if store.groups.length}
         <button class="btn main" onclick={() => openSheet({ kind: 'invite', group: store.groups[0].id })}><UserPlus />Freunde einladen</button>
@@ -92,10 +94,11 @@
       {/if}
       <button class="btn" onclick={() => (ahead = true)}>Schon anfangen</button>
     </div>
+    <a class="link" href="/settings#plan">Einen anderen Beginn wählen</a>
   {:else if day}
-    <p class="soft">{day.id === t.day?.id ? t.label : `Vorausgelesen für den ${day.d}. ${MONTH_NAMES[day.m - 1]}`}</p>
+    <p class="soft">{day.id === t.day?.id ? t.label : `Vorausgelesen für den ${day.d}. ${monthName(day.month)}`}</p>
     <h1>{@render ref(day.title)}</h1>
-    <p class="soft">Etwa {minutes(day.minutes)}, <a class="with nb" href="/einstellungen#lesen">{readsWith(store.prefs)}</a></p>
+    <p class="soft">Etwa {minutes(day.minutes)}, <a class="with nb" href="/settings#reading">{readsWith(store.prefs)}</a></p>
     <div class="acts">
       {#if url}<a class="btn main" href={url} target="_blank" rel="noopener noreferrer" onclick={() => setTimeout(begin, 60, day)}><BookOpen />Jetzt lesen</a>
       {:else}<button class="btn main" onclick={() => begin(day)}><BookOpen />Jetzt lesen</button>{/if}
@@ -119,7 +122,7 @@
     <p class="soft">{open.length ? `${capital(word(open.length))} ${open.length === 1 ? 'Lesung ist' : 'Lesungen sind'} noch offen` : 'Du hast alle 1189 Kapitel gelesen'}</p>
     <div class="acts">
       {#if open.length}<button class="btn main" onclick={() => openSheet({ kind: 'day', day: open[0].id })}>Weiter mit {open[0].title}</button>
-      {:else}<a class="btn main" href="/rueckblick">Zum Rückblick</a>{/if}
+      {:else}<a class="btn main" href="/review">Zum Rückblick</a>{/if}
     </div>
   {:else if own}
     <p class="soft">{t.label}, freie Zeit</p>

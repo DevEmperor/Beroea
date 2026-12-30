@@ -9,7 +9,7 @@
     const code = /([A-Za-z0-9]{16,32})\/?\s*$/.exec(text)?.[1];
     if (!code) return void (wrong = 'Das ist kein Einladungslink');
     wrong = '';
-    navigate(`/einladung/${code}`);
+    navigate(`/invite/${code}`);
   }
 </script>
 

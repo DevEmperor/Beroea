@@ -1,4 +1,4 @@
-import { DAYS, MONTHS, planAt, readingSpan, WPM, BOOKS } from '../shared/plan.ts';
+import { BOOKS, DAYS, FIRST_START, LAST_START, MONTHS, planAt, readingSpan, WPM } from '../shared/plan.ts';
 import { DEFAULT_PREFS, LIMITS, packDays, type Group, type LiveMessage, type Member, type OwnBook, type Prefs, type QuizResult, type Reading, type Role, type State, type SyncRequest, type Tick } from '../shared/types.ts';
 import { COLOR_RE, publicMe, requireUser, type User } from './auth.ts';
 import { publish } from './channel.ts';
@@ -6,7 +6,7 @@ import type { Env } from './env.ts';
 import { groupMates } from './groups.ts';
 import { daily, rateLimit } from './limits.ts';
 import { announce } from './push.ts';
-import { HttpError, json, localTime, readJson, str } from './util.ts';
+import { HttpError, json, localTime, readJson, str, validZone } from './util.ts';
 
 interface ReadingRow {
   user_id: string;
@@ -29,7 +29,7 @@ export async function loadState(env: Env, user: User): Promise<State> {
     env.DB.prepare('SELECT * FROM readings WHERE user_id = ? AND ends_at > ?').bind(user.id, now),
     env.DB.prepare('SELECT g.id, g.name, g.invite, m.role FROM members m JOIN groups g ON g.id = m.group_id WHERE m.user_id = ? ORDER BY m.joined_at').bind(user.id),
     env.DB.prepare(
-      `SELECT m.group_id, m.role, m.joined_at, u.id, u.name, u.color, u.share, u.start_month, u.days, u.last_at, u.last_on, u.quiz_right, u.quiz_asked,
+      `SELECT m.group_id, m.role, m.joined_at, u.id, u.name, u.color, u.share, u.plan_start, u.start_month, u.days, u.last_at, u.last_on, u.quiz_right, u.quiz_asked,
               r.day, r.label, r.minutes, r.started_at, r.ends_at, r.quiet
        FROM members a JOIN members m ON m.group_id = a.group_id JOIN users u ON u.id = m.user_id
        LEFT JOIN readings r ON r.user_id = u.id AND r.ends_at > ?2
@@ -38,7 +38,7 @@ export async function loadState(env: Env, user: User): Promise<State> {
   ]);
 
   type MemberRow = ReadingRow & {
-    group_id: string; role: Role; joined_at: number; id: string; name: string; color: string; share: 0 | 1; start_month: number;
+    group_id: string; role: Role; joined_at: number; id: string; name: string; color: string; share: 0 | 1; plan_start: number; start_month: number;
     days: string; last_at: number | null; last_on: string | null; quiz_right: number; quiz_asked: number;
   };
   const byGroup = new Map<string, Member[]>();
@@ -51,6 +51,7 @@ export async function loadState(env: Env, user: User): Promise<State> {
       color: r.color,
       role: r.role,
       joined: r.joined_at,
+      start: open ? r.plan_start : null,
       startMonth: open ? r.start_month : 0,
       share: r.share,
       bits: open ? packDays(r.days ? r.days.split(',').map(Number) : []) : '',
@@ -88,6 +89,7 @@ export function cleanPrefs(v: Partial<Prefs> | null | undefined): Prefs {
   if (typeof v.bibleserver === 'string' && /^[\p{L}0-9]{2,8}$/u.test(v.bibleserver)) p.bibleserver = v.bibleserver;
   if (typeof v.youversion === 'string' && /^\d{1,6}$/.test(v.youversion)) p.youversion = v.youversion;
   for (const k of ['watchword', 'videos', 'quiz'] as const) if (typeof v[k] === 'boolean') p[k] = v[k];
+  if (int(v.start, FIRST_START, LAST_START)) p.start = v.start;
   if (int(v.startMonth, 0, MONTHS.length - 1)) p.startMonth = v.startMonth;
   if (int(v.seenMonth, -1, MONTHS.length)) p.seenMonth = v.seenMonth;
   if (Array.isArray(v.hints)) p.hints = [...new Set(v.hints.filter((h) => typeof h === 'string' && /^[a-z-]{1,30}$/.test(h)))].slice(0, 30);
@@ -155,12 +157,15 @@ export async function handleSync(req: Request, env: Env, ctx: ExecutionContext):
       }
     }
   }
+  let moved = false;
   if (body.prefs && int(body.prefs.at, 1, 1e14) && body.prefs.at > user.prefs_at) {
     const prefs = cleanPrefs({ ...JSON.parse(user.prefs || '{}'), ...body.prefs.value });
     user.prefs = JSON.stringify(prefs);
     user.prefs_at = clamp(body.prefs.at);
+    moved = user.plan_start !== prefs.start || user.start_month !== prefs.startMonth;
+    user.plan_start = prefs.start;
     user.start_month = prefs.startMonth;
-    writes.push(env.DB.prepare('UPDATE users SET prefs = ?, prefs_at = ?, start_month = ? WHERE id = ? AND prefs_at < ?').bind(user.prefs, user.prefs_at, user.start_month, user.id, user.prefs_at));
+    writes.push(env.DB.prepare('UPDATE users SET prefs = ?, prefs_at = ?, plan_start = ?, start_month = ? WHERE id = ? AND prefs_at < ?').bind(user.prefs, user.prefs_at, user.plan_start, user.start_month, user.id, user.prefs_at));
   }
   if (ticks.length || quiz.length) {
     writes.push(
@@ -202,13 +207,13 @@ export async function handleSync(req: Request, env: Env, ctx: ExecutionContext):
           if (!running.quiet) theirs.push({ t: 'reading', user: user.id, reading: null });
         }
         if (own.length || quiz.length || body.prefs) mine.push({ t: 'sync' });
-        if (user.share && quiz.length) theirs.push({ t: 'sync' });
+        if (user.share && (quiz.length || moved)) theirs.push({ t: 'sync' });
         await Promise.all([mine.length ? publish(env, [user.id], mine) : null, theirs.length ? publish(env, others, theirs) : null]);
         // Tell those who want to know, once a day, and only about the reading of today.
         const today = localTime(now, user.tz);
-        const day = planAt(today.y, today.m, today.d).day;
+        const day = planAt(user.plan_start, today.y, today.m, today.d).day;
         if (user.share && !user.quiet && day && ticks.some((t) => t[0] === day.id && t[1] === 1)) {
-          await announce(env, user, 'done', today.date, others, { title: `${user.name} hat gelesen`, body: day.title, tag: `done-${user.id}`, url: '/gruppe' });
+          await announce(env, user, 'done', today.date, others, { title: `${user.name} hat gelesen`, body: day.title, tag: `done-${user.id}`, url: '/group' });
         }
       })(),
     );
@@ -257,7 +262,7 @@ export async function handleReading(req: Request, env: Env, ctx: ExecutionContex
         title: `${user.name} liest gerade`,
         body: `${label}, etwa ${minutes} ${minutes === 1 ? 'Minute' : 'Minuten'}`,
         tag: `start-${user.id}`,
-        url: day === null ? '/' : `/?lesen=${day}`,
+        url: day === null ? '/' : `/?read=${day}`,
         action: day === null ? undefined : 'Mitlesen',
         until: reading.until,
         // Whoever has read the day already cannot join in any more.
@@ -300,13 +305,4 @@ export async function handleMe(req: Request, env: Env, ctx: ExecutionContext): P
     ctx.waitUntil((visible ? groupMates(env, user.id) : Promise.resolve([user.id])).then((m) => publish(env, m, [{ t: 'sync' }])));
   }
   return json({ ok: true, me: publicMe(user) });
-}
-
-function validZone(tz: string): boolean {
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: tz });
-    return true;
-  } catch {
-    return false;
-  }
 }

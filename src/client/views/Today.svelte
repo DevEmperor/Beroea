@@ -1,15 +1,19 @@
 <script lang="ts">
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
-  import { daysOf, DAYS, MONTH_NAMES, MONTHS } from '../../shared/plan.ts';
+  import { daysOf, DAYS, MONTHS } from '../../shared/plan.ts';
   import Count from '../components/Count.svelte';
   import Crew from '../components/Crew.svelte';
   import DayRow from '../components/DayRow.svelte';
   import Hero from '../components/Hero.svelte';
+  import InstallHint from '../components/InstallHint.svelte';
   import Steps from '../components/Steps.svelte';
   import Strip from '../components/Strip.svelte';
+  import TwoYears from '../components/TwoYears.svelte';
   import Watchword from '../components/Watchword.svelte';
   import { today } from '../lib/clock.svelte.ts';
   import { capital, word } from '../lib/format.ts';
+  import { navigate } from '../lib/router.svelte.ts';
+  import { monthName } from '../lib/schedule.svelte.ts';
   import { openBefore, store } from '../lib/store.svelte.ts';
   import { toast } from '../lib/toasts.svelte.ts';
 
@@ -34,7 +38,7 @@
   let before = 0;
   $effect(() => {
     const n = read;
-    if (n === 15 && before === 14) toast(`Der ${MONTH_NAMES[MONTHS[month].m - 1]} ist ganz gelesen`);
+    if (n === 15 && before === 14) toast(`Der ${monthName(month)} ist ganz gelesen`);
     before = n;
   });
 </script>
@@ -45,17 +49,18 @@
     {#if news}
       <div class="news" role="status">
         <p>
-          Der {MONTH_NAMES[(t.m + 10) % 12]} ist vorbei. {capital(word(last))}
+          Der {monthName(t.month - 1)} ist vorbei. {capital(word(last))}
           {last === 1 ? 'Lesung ist offen geblieben und steht' : 'Lesungen sind offen geblieben und stehen'} jetzt unter „Noch offen“.
         </p>
         <button class="btn tight" onclick={() => store.setPrefs({ seenMonth: t.month })}>Verstanden</button>
       </div>
     {/if}
     {#if store.mates.length}<Strip />{/if}
+    <InstallHint />
     <div class="narrow"><Steps /></div>
     <section class="card">
       <header>
-        <h2>{MONTH_NAMES[MONTHS[month].m - 1]}<small>{MONTHS[month].theme}</small></h2>
+        <h2>{monthName(month)}<small>{MONTHS[month].theme}</small></h2>
         <p class="nb"><Count value={read} /> von 15</p>
       </header>
       <ul class={['list', { all }]}>
@@ -78,6 +83,10 @@
         {#if shownOpen.length > 6}<button class="fold" aria-expanded={allOpen} onclick={() => (allOpen = !allOpen)}>{allOpen ? 'Weniger zeigen' : `Alle ${shownOpen.length} zeigen`}<ChevronDown /></button>{/if}
       </section>
     {/if}
+    <section class="card">
+      <header><h2>Deine zwei Jahre</h2></header>
+      <div class="pad all"><TwoYears days={store.done} skipped={store.prefs.startMonth} pick={(m) => navigate(`/plan?month=${m}`)} /></div>
+    </section>
     {#if store.prefs.watchword}<Watchword />{/if}
   </div>
 </div>
@@ -142,6 +151,9 @@
   }
   .fold[aria-expanded='true'] :global(svg) {
     transform: rotate(180deg);
+  }
+  .all {
+    padding-top: 5px;
   }
   .broad {
     display: none;

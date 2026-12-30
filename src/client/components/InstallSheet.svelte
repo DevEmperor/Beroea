@@ -2,19 +2,17 @@
   import Share from '@lucide/svelte/icons/share';
   import SquarePlus from '@lucide/svelte/icons/square-plus';
   import Ellipsis from '@lucide/svelte/icons/ellipsis-vertical';
-  import { install, isIos } from '../lib/push.svelte.ts';
+  import { setDevice } from '../lib/device.svelte.ts';
+  import { askInstall, install, isIos } from '../lib/push.svelte.ts';
   import { closeSheet } from '../lib/router.svelte.ts';
-  import { store } from '../lib/store.svelte.ts';
+  import Mark from './Mark.svelte';
   import Sheet from './Sheet.svelte';
 
   async function ask() {
-    await install.event?.prompt();
-    const choice = await install.event?.userChoice;
-    install.event = null;
-    if (choice?.outcome === 'accepted') finish();
+    if (await askInstall()) finish();
   }
   function finish() {
-    if (store.me && !store.prefs.hints.includes('home')) store.setPrefs({ hints: [...store.prefs.hints, 'home'] });
+    setDevice({ installAway: true });
     closeSheet();
   }
 </script>
@@ -27,7 +25,7 @@
     <ol>
       <li><Share /><span>Tippe in Safari unten auf „Teilen“</span></li>
       <li><SquarePlus /><span>Wähle „Zum Home-Bildschirm“ und dann „Hinzufügen“</span></li>
-      <li><span class="own"></span><span>Öffne Beröa vom Startbildschirm aus und melde dich dort noch einmal an</span></li>
+      <li><Mark size={21} /><span>Öffne Beröa vom Startbildschirm aus und melde dich dort noch einmal an</span></li>
     </ol>
   {:else}
     <ol>
@@ -55,12 +53,6 @@
   }
   li :global(svg) {
     color: var(--accent-text);
-  }
-  .own {
-    width: 21px;
-    height: 21px;
-    flex: none;
-    background: url('/icon.svg') center / contain no-repeat;
   }
   .acts {
     margin-top: 16px;

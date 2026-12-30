@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { MONTH_NAMES, type PlanDay } from '../../shared/plan.ts';
+  import type { PlanDay } from '../../shared/plan.ts';
   import { today } from '../lib/clock.svelte.ts';
   import { list } from '../lib/format.ts';
   import { morph } from '../lib/motion.ts';
   import { openSheet } from '../lib/router.svelte.ts';
+  import { monthName } from '../lib/schedule.svelte.ts';
   import { store } from '../lib/store.svelte.ts';
   import Tick from './Tick.svelte';
 
@@ -26,14 +27,14 @@
   />
   <button
     class="row"
-    aria-label="{day.title}, {day.d}. {MONTH_NAMES[day.m - 1]}, etwa {day.minutes} Minuten{readers.length ? `, gelesen von ${list(readers.map((m) => m.name))}` : ''}"
+    aria-label="{day.title}, {day.d}. {monthName(day.month)}, etwa {day.minutes} Minuten{readers.length ? `, gelesen von ${list(readers.map((m) => m.name))}` : ''}"
     onclick={() => morph(title, () => document.querySelector('#sheet-title'), () => openSheet({ kind: 'day', day: day.id }))}
   >
     {#if show === 'day'}<span class="d">{day.d}</span>{/if}
     <span class="ref" bind:this={title}>
       {#each day.title.split(', ') as part, i (i)}{#if i}{', '}{/if}<span class="nb">{part}</span>{/each}
     </span>
-    <span class={['min', show]}>{show === 'month' ? `${day.d}. ${MONTH_NAMES[day.m - 1]}` : `${day.minutes} Min.`}</span>
+    <span class={['min', show]}>{show === 'month' ? `${day.d}. ${monthName(day.month)}` : `${day.minutes} Min.`}</span>
     {#if show === 'day' && store.mates.length}
       <span class="dots">{#each readers.slice(0, 5) as m (m.id)}<i style:--c={m.color}></i>{/each}</span>
     {/if}

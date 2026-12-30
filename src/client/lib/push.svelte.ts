@@ -1,4 +1,6 @@
 import { api } from './api.ts';
+import { iconIsStale } from './device.svelte.ts';
+import { openSheet } from './router.svelte.ts';
 import { store } from './store.svelte.ts';
 
 /** Notifications on this device. Which ones someone gets belongs to the account, this is about the device. */
@@ -96,3 +98,19 @@ addEventListener('appinstalled', () => {
   install.done = true;
   install.event = null;
 });
+/** Shows the browser's own question. Afterwards the offer is used up. */
+export async function askInstall(): Promise<boolean> {
+  const event = install.event;
+  if (!event) return false;
+  // Asked with the icon in the colour the page was opened with. With another one the page has to start again.
+  if (iconIsStale()) return (location.href = '/?install'), false;
+  await event.prompt();
+  const { outcome } = await event.userChoice;
+  install.event = null;
+  return outcome === 'accepted';
+}
+/** How to do it by hand. Browsers read the icon when the page is opened, so after a new colour it starts again. */
+export function openInstall() {
+  if (iconIsStale()) location.href = '/?install';
+  else openSheet({ kind: 'install' });
+}

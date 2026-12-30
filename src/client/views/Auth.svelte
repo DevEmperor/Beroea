@@ -3,6 +3,7 @@
   import { api, errorText } from '../lib/api.ts';
   import { navigate } from '../lib/router.svelte.ts';
   import { store } from '../lib/store.svelte.ts';
+  import { toast } from '../lib/toasts.svelte.ts';
 
   let { mode }: { mode: 'login' | 'register' | 'forgot' } = $props();
   let email = $state('');
@@ -37,6 +38,7 @@
       sessionStorage.removeItem('beroea.invite.name');
       await store.refresh();
       navigate('/', { replace: true });
+      if (mode === 'register') toast(`Wir haben einen Link zum Bestätigen an ${email.trim()} geschickt. Sieh auch im Spam-Ordner nach.`, { ms: 9000 });
     } catch (x) {
       wrong = errorText(x);
     } finally {
@@ -51,8 +53,8 @@
   {#if group && mode !== 'forgot'}<p class="soft">Danach bist du in der Gruppe {group}</p>{/if}
 
   {#if sent}
-    <p>Wenn es zu {email} ein Konto gibt, ist jetzt ein Link unterwegs. Er gilt eine Stunde.</p>
-    <a class="link" href="/anmelden">Zurück zur Anmeldung</a>
+    <p>Wenn es zu {email} ein Konto gibt, ist jetzt ein Link unterwegs. Er gilt eine Stunde. Sieh auch im Spam-Ordner nach, falls er nicht ankommt.</p>
+    <a class="link" href="/login">Zurück zur Anmeldung</a>
   {:else}
     <form onsubmit={submit}>
       {#if mode === 'register'}
@@ -70,16 +72,16 @@
         </div>
       {/if}
       {#if mode === 'register'}
-        <label class="agree"><input type="checkbox" bind:checked={consent} required /><span>Ich bin einverstanden, dass Beröa speichert, was ich in der Bibel gelesen habe, und es meinen Gruppen zeigt. Mehr dazu steht im <a href="/datenschutz" target="_blank">Datenschutz</a>.</span></label>
+        <label class="agree"><input type="checkbox" bind:checked={consent} required /><span>Ich bin einverstanden, dass Beröa speichert, was ich in der Bibel gelesen habe, und es meinen Gruppen zeigt. Mehr dazu steht im <a href="/privacy" target="_blank">Datenschutz</a>.</span></label>
       {/if}
       <p class="wrong" role="alert">{wrong}</p>
       <button class="btn main wide" disabled={busy}>{mode === 'login' ? 'Anmelden' : mode === 'register' ? 'Konto anlegen' : 'Link schicken'}</button>
     </form>
     <div class="other">
       {#if mode === 'login'}
-        <a class="link" href="/passwort">Passwort vergessen</a>
-        <a class="link" href="/registrieren">Noch kein Konto?</a>
-      {:else}<a class="link" href="/anmelden">{mode === 'register' ? 'Du hast schon ein Konto?' : 'Zurück zur Anmeldung'}</a>{/if}
+        <a class="link" href="/forgot-password">Passwort vergessen</a>
+        <a class="link" href="/register">Noch kein Konto?</a>
+      {:else}<a class="link" href="/login">{mode === 'register' ? 'Du hast schon ein Konto?' : 'Zurück zur Anmeldung'}</a>{/if}
     </div>
   {/if}
 </div>

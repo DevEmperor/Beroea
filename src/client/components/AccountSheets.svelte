@@ -1,13 +1,13 @@
 <script lang="ts">
   import { api, errorText } from '../lib/api.ts';
   import { renewPush } from '../lib/push.svelte.ts';
-  import { closeSheet, navigate } from '../lib/router.svelte.ts';
+  import { closeSheet, navigate, openSheet } from '../lib/router.svelte.ts';
   import { store } from '../lib/store.svelte.ts';
   import { toast } from '../lib/toasts.svelte.ts';
   import Hold from './Hold.svelte';
   import Sheet from './Sheet.svelte';
 
-  let { kind }: { kind: 'email' | 'password' | 'delete' } = $props();
+  let { kind }: { kind: 'confirm' | 'email' | 'password' | 'delete' } = $props();
   let email = $state('');
   let current = $state('');
   let password = $state('');
@@ -28,14 +28,24 @@
   }
 </script>
 
-{#if kind === 'email'}
+{#if kind === 'confirm'}
+  {const address = $derived(store.me?.pendingEmail ?? store.me?.email)}
+  <Sheet title="E-Mail-Adresse bestätigen">
+    <p>Wir haben einen Link an <b class="mail">{address}</b> geschickt. Er kommt meistens nach wenigen Sekunden an, landet aber manchmal im Spam-Ordner. Wenn er dort liegt, markiere die Nachricht als „Kein Spam“.</p>
+    <p class="wrong" role="alert">{wrong}</p>
+    <div class="acts">
+      <button class="btn main" disabled={busy} onclick={() => send('resend', undefined, () => (closeSheet(), toast('Ein neuer Link ist unterwegs, der bisherige gilt nicht mehr')))}>Noch einmal schicken</button>
+      <button class="btn" onclick={() => openSheet({ kind: 'email' })}>Andere Adresse</button>
+    </div>
+  </Sheet>
+{:else if kind === 'email'}
   <Sheet title="E-Mail-Adresse ändern">
     <form
       onsubmit={(e) => {
         e.preventDefault();
         void send('email', { email, password: current }, () => {
           closeSheet();
-          toast(`Wir haben einen Link an ${email} geschickt`);
+          toast(`Wir haben einen Link an ${email} geschickt, sieh auch im Spam-Ordner nach`);
           void store.refresh();
         });
       }}
@@ -90,6 +100,12 @@
 {/if}
 
 <style>
+  .mail {
+    overflow-wrap: anywhere;
+  }
+  .acts {
+    margin-top: 20px;
+  }
   form {
     margin-top: 14px;
   }

@@ -7,7 +7,7 @@
   import { onMount, tick } from 'svelte';
   import AccountSheets from './components/AccountSheets.svelte';
   import Avatar from './components/Avatar.svelte';
-  import BookEdge from './components/BookEdge.svelte';
+  import ColorSheet from './components/ColorSheet.svelte';
   import DaySheet from './components/DaySheet.svelte';
   import GroupSheet from './components/GroupSheet.svelte';
   import InstallSheet from './components/InstallSheet.svelte';
@@ -39,26 +39,26 @@
   const TABS = [
     { path: '/', name: 'Heute', icon: BookOpen },
     { path: '/plan', name: 'Plan', icon: Calendar },
-    { path: '/gruppe', name: 'Gruppe', icon: Users },
-    { path: '/rueckblick', name: 'Rückblick', icon: History },
-    { path: '/einstellungen', name: 'Einstellungen', icon: Settings },
+    { path: '/group', name: 'Gruppe', icon: Users },
+    { path: '/review', name: 'Rückblick', icon: History },
+    { path: '/settings', name: 'Einstellungen', icon: Settings },
   ];
   const TITLES: Record<string, string> = {
-    '/': 'Beröa', '/plan': 'Plan', '/gruppe': 'Gruppe', '/rueckblick': 'Rückblick', '/einstellungen': 'Einstellungen', '/anmelden': 'Anmelden', '/registrieren': 'Konto anlegen',
-    '/passwort': 'Passwort vergessen', '/impressum': 'Impressum', '/datenschutz': 'Datenschutz', '/plan/druck': 'Die Bibel in zwei Jahren',
+    '/': 'Beröa', '/plan': 'Plan', '/group': 'Gruppe', '/review': 'Rückblick', '/settings': 'Einstellungen', '/login': 'Anmelden', '/register': 'Konto anlegen',
+    '/forgot-password': 'Passwort vergessen', '/imprint': 'Impressum', '/privacy': 'Datenschutz', '/plan/print': 'Die Bibel in zwei Jahren',
   };
   let tab = $derived(TABS.findIndex((t) => t.path === route.path));
   let quizDay = $derived.by(() => {
     const id = Number(match('/quiz/:day')?.day);
     return Number.isInteger(id) && id >= 0 && id < 360 ? id : null;
   });
-  let inviteCode = $derived(match('/einladung/:code')?.code);
+  let inviteCode = $derived(match('/invite/:code')?.code);
   let inside = $derived(store.phase === 'ready' && tab >= 0);
   /** Pages everyone may see. Everything else needs an account. */
   let open = $derived(
-    inviteCode !== undefined || ['/impressum', '/datenschutz', '/plan/druck', '/bestaetigen', '/neues-passwort'].includes(route.path),
+    inviteCode !== undefined || ['/imprint', '/privacy', '/plan/print', '/confirm', '/reset-password'].includes(route.path),
   );
-  const AUTH: Record<string, 'login' | 'register' | 'forgot'> = { '/anmelden': 'login', '/registrieren': 'register', '/passwort': 'forgot' };
+  const AUTH: Record<string, 'login' | 'register' | 'forgot'> = { '/login': 'login', '/register': 'register', '/forgot-password': 'forgot' };
 
   $effect(() => {
     const name = quizDay !== null ? 'Quiz' : (TITLES[route.path] ?? 'Beröa');
@@ -68,7 +68,7 @@
   $effect(() => {
     // On the way to another page already.
     if (route.path !== location.pathname) return;
-    if (store.phase === 'guest' && !open && !AUTH[route.path] && route.path !== '/') navigate('/anmelden', { replace: true });
+    if (store.phase === 'guest' && !open && !AUTH[route.path] && route.path !== '/') navigate('/login', { replace: true });
     if (store.phase === 'ready' && (AUTH[route.path] || (!open && tab < 0 && quizDay === null))) navigate('/', { replace: true });
   });
   // After changing the page the focus stands at its beginning, for keyboard and screen reader.
@@ -94,10 +94,15 @@
     if (day && store.prefs.quiz) setTimeout(() => prepareQuiz(day), 3000);
   });
 
-  /** A notification leads to "/?lesen=38": show that reading. */
+  /** A notification leads to "/?read=38": show that reading. "/?install": see openInstall in lib/push. */
   function follow() {
-    const wanted = route.search.get('lesen');
-    if (wanted === null || store.phase !== 'ready') return;
+    if (store.phase !== 'ready') return;
+    if (route.search.has('install')) {
+      navigate('/', { replace: true });
+      return openSheet({ kind: 'install' });
+    }
+    const wanted = route.search.get('read');
+    if (wanted === null) return;
     const id = Number(wanted);
     navigate('/', { replace: true });
     if (Number.isInteger(id) && id >= 0 && id < 360) openSheet({ kind: 'day', day: id });
@@ -146,26 +151,25 @@
       <div class="line">
         <a class="brand" href="/"><Mark size={29} />Beröa</a>
         {#if !store.online}<span class="off">Ohne Verbindung</span>{/if}
-        <a class="me" href="/einstellungen" aria-label="Einstellungen" aria-current={tab === 4 ? 'page' : undefined}><Avatar name={store.me!.name} color={store.me!.color} live={!!store.reading} size={34} /></a>
+        <a class="me" href="/settings" aria-label="Einstellungen" aria-current={tab === 4 ? 'page' : undefined}><Avatar name={store.me!.name} color={store.me!.color} live={!!store.reading} size={34} /></a>
       </div>
-      <BookEdge days={store.done} />
     </div>
     <main>
       {#if route.path === '/plan'}<Plan />
-      {:else if route.path === '/gruppe'}<Group />
-      {:else if route.path === '/rueckblick'}<Review />
-      {:else if route.path === '/einstellungen'}<SettingsView />
+      {:else if route.path === '/group'}<Group />
+      {:else if route.path === '/review'}<Review />
+      {:else if route.path === '/settings'}<SettingsView />
       {:else}<Today />{/if}
     </main>
   </div>
 {:else}
   <main class="plain">
     {#if inviteCode !== undefined}{#key inviteCode}<Invite code={inviteCode} />{/key}
-    {:else if route.path === '/impressum'}<Legal page="impressum" />
-    {:else if route.path === '/datenschutz'}<Legal page="datenschutz" />
-    {:else if route.path === '/plan/druck'}<Print />
-    {:else if route.path === '/bestaetigen'}<Token mode="verify" />
-    {:else if route.path === '/neues-passwort'}<Token mode="reset" />
+    {:else if route.path === '/imprint'}<Legal page="imprint" />
+    {:else if route.path === '/privacy'}<Legal page="privacy" />
+    {:else if route.path === '/plan/print'}<Print />
+    {:else if route.path === '/confirm'}<Token mode="verify" />
+    {:else if route.path === '/reset-password'}<Token mode="reset" />
     {:else if store.phase === 'ready' && quizDay !== null}<div class="room">{#key quizDay}<Quiz id={quizDay} />{/key}</div>
     {:else if AUTH[route.path]}<Auth mode={AUTH[route.path]} />
     {:else if store.phase === 'guest'}<Start />{/if}
@@ -182,6 +186,7 @@
     {:else if s.kind === 'group'}<GroupSheet id={s.group} />
     {:else if s.kind === 'member'}<MemberSheet id={s.group} user={s.user} />
     {:else if s.kind === 'install'}<InstallSheet />
+    {:else if s.kind === 'color'}<ColorSheet />
     {:else}<AccountSheets kind={s.kind} />{/if}
   {/key}
 {/if}
@@ -200,7 +205,7 @@
     top: 0;
     z-index: 20;
     background: var(--ground);
-    padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 0;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 6px;
   }
   .line {
     display: flex;
@@ -237,7 +242,7 @@
     margin-inline-start: 0;
   }
   main {
-    padding: 24px 16px calc(104px + var(--safe-b));
+    padding: 14px 16px calc(104px + var(--safe-b));
     max-width: var(--wide);
     width: 100%;
   }
@@ -326,7 +331,6 @@
       top: 0;
       inset-block-end: auto;
       height: 100dvh;
-      grid-row: 1 / 3;
       grid-template-columns: 1fr;
       grid-auto-rows: max-content;
       align-content: start;
@@ -359,11 +363,9 @@
       background: var(--paper);
       box-shadow: var(--shade);
     }
-    .line {
-      display: none;
-    }
+    /* The side bar has all of it. */
     .top {
-      padding: 20px 32px 0 16px;
+      display: none;
     }
     main {
       padding: 30px 32px 60px 16px;

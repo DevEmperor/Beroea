@@ -12,13 +12,13 @@ const lines = read('plan.txt').trim().split('\n');
 if (lines.length !== 24) problems.push(`plan: ${lines.length} months instead of 24`);
 let days = 0;
 lines.forEach((line, i) => {
-  const [ym, theme, readings] = line.split('|');
-  const expected = `${2027 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
-  if (ym !== expected) problems.push(`plan: ${ym} instead of ${expected}`);
+  const [number, theme, readings] = line.split('|');
+  const ym = `month ${i + 1}`;
+  if (number !== String(i + 1)) problems.push(`plan: ${number} instead of ${i + 1}`);
   if (!theme) problems.push(`plan: ${ym} has no theme`);
   const list = readings.split(';');
   if (list.length !== 15) problems.push(`plan: ${ym} has ${list.length} readings`);
-  const quiz = JSON.parse(read(`quiz/${ym}.json`));
+  const quiz = JSON.parse(read(`quiz/month-${String(i + 1).padStart(2, '0')}.json`));
   list.forEach((text, d) => {
     days++;
     for (const part of text.split(', ')) {

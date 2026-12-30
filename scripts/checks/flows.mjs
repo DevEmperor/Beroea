@@ -51,10 +51,36 @@ await step('account', async () => {
   await a.click('a.btn', 'Konto anlegen');
   await sees('registration opens', a, 'So sieht dich deine Gruppe');
   await a.click('button.main', 'Konto anlegen');
-  check('an empty form is not sent', (await a.evaluate('location.pathname')) === '/registrieren');
+  check('an empty form is not sent', (await a.evaluate('location.pathname')) === '/register');
   await register(a, 'Anna');
   await sees('new account lands on "Heute"', a, 'Hiob 1–5');
   await sees('first steps are offered', a, 'Zum Einstieg');
+});
+await step('beginning of the plan', async () => {
+  await sees('the e-mail to confirm is mentioned', a, 'sieh auch im Spam-Ordner nach');
+  await a.click('button.set', 'E-Mail-Adresse bestätigen');
+  await sees('and explained', a, 'Kein Spam');
+  await a.key('Escape', 'Escape', 27);
+  await a.click('button.set', 'Festlegen, wann dein Plan beginnt');
+  const begin = (n) => a.evaluate(`(() => { const s = document.querySelector('#plan select'); s.value = '${n}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await begin(2027 * 12 + 1);
+  await sees('the plan can begin in February', a, 'Januar 2029');
+  await a.click('nav a', 'Heute');
+  await sees('with the ninth reading', a, '1. Mose 22–24');
+  await a.go('/einstellungen#plan', 900);
+  check('old addresses lead to the new ones', (await a.evaluate('location.pathname + location.hash')) === '/settings#plan');
+  await begin(2027 * 12);
+  await a.click('nav a', 'Heute');
+  await sees('and in January again', a, 'Hiob 1–5');
+});
+await step('bar at the bottom', async () => {
+  const places = new Set();
+  for (const tab of ['Plan', 'Gruppe', 'Rückblick', 'Plan', 'Heute']) {
+    await a.evaluate(`window.seen = []; window.watch = true; (function f() { seen.push(innerWidth + ' ' + document.querySelector('nav').getBoundingClientRect().bottom); if (watch) requestAnimationFrame(f); })()`);
+    await a.click('nav a', tab);
+    for (const p of await a.evaluate('(watch = false, seen)')) places.add(p);
+  }
+  check('stands still while the page changes', places.size === 1, [...places].join(' / '));
 });
 await step('group', async () => {
   await a.click('nav a', 'Gruppe');
@@ -63,7 +89,7 @@ await step('group', async () => {
   await a.click('dialog button.main', 'Gruppe anlegen');
   await sees('the invitation opens after founding a group', a, 'Freunde einladen');
   link = await a.evaluate(`document.querySelector('dialog input[readonly]')?.value ?? ''`);
-  check('invitation link', /\/einladung\/[\w-]{16,}$/.test(link), link);
+  check('invitation link', /\/invite\/[\w-]{16,}$/.test(link), link);
   await b.go(new URL(link).pathname);
   await sees('invitation names group and person', b, 'Lies mit in Probe ' + run);
   await b.click('a.main', 'Konto anlegen und beitreten');
@@ -74,7 +100,7 @@ await step('group', async () => {
   await sees('the newcomer sees the friend', b, 'Anna');
   await b.click('nav a', 'Heute');
   await a.key('Escape', 'Escape', 27);
-  check('closing the invitation leaves the group open', (await a.evaluate('location.pathname')) === '/gruppe');
+  check('closing the invitation leaves the group open', (await a.evaluate('location.pathname')) === '/group');
   await sees('the founder sees the newcomer without reloading', a, 'Ben');
 });
 await step('reading', async () => {
@@ -95,8 +121,14 @@ await step('reading', async () => {
   await sees('done for today', a, 'Für heute fertig');
   await sees('undo is offered', a, 'Rückgängig');
   await sees('the friend sees that too', b, 'Anna hat heute schon gelesen');
+  // A state fetched before the change but arriving after it must not bring the old one back.
+  await b.evaluate(`window.realFetch = fetch; window.late = 0; window.fetch = async (...x) => { const r = await realFetch(...x); if (String(x[0]).endsWith('/state') && !late++) await new Promise((f) => setTimeout(f, 1500)); return r; }; dispatchEvent(new Event('online'))`);
+  await sleep(400);
   await a.click('.toast button', 'Rückgängig');
   await sees('undo brings the reading back', a, 'Etwa 10 Minuten');
+  await sleep(2600);
+  check('a late answer does not bring the old state back', (await b.evaluate('late')) > 0 && !(await b.text()).includes('Anna hat heute schon gelesen'));
+  await b.evaluate('void (window.fetch = realFetch)');
   await a.click('.acts button', 'Gelesen');
   await sees('marked as read directly', a, 'Für heute fertig');
   await b.click('.acts button', 'Abbrechen');
@@ -164,9 +196,17 @@ await Promise.all([
     });
     await step('plan', async () => {
       await b.click('nav a', 'Plan');
-      await b.click('button.title', 'März');
+      await b.click('.m[aria-label^="März"]');
       await sees('a month opens', b, '2. Mose 1');
+      await b.click('[aria-label="Monat vor"]');
+      await sees('the arrow leads to the next one', b, 'April 2027');
       await b.click('[aria-label="Eine Stelle suchen"]');
+      await b.type('input[type=search]', 'r');
+      await sees('one letter offers books', b, 'Richter');
+      const edges = await b.evaluate(`['.find input', '.card'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.right].join(); })`);
+      check('the field is as wide as the cards', edges[0] === edges[1], edges.join(' / '));
+      await b.click('button.set', 'Römer');
+      await sees('a tap on a book lists its readings', b, 'Römer 1');
       await b.type('input[type=search]', 'Römer 8');
       await sees('search finds a chapter', b, 'Eine Lesung');
       await b.type('input[type=search]', 'Quatsch');
@@ -187,6 +227,15 @@ await step('settings', async () => {
   check('nothing moves on a page change without animations', still === 0, String(still));
   await a.click('.me');
   await a.click('.set', 'Animationen');
+  await a.click('button[title="Blau"]');
+  await sleep(400);
+  const icons = () => a.evaluate(`fetch('/manifest.webmanifest').then((r) => r.json()).then((m) => [document.querySelector('link[rel=apple-touch-icon]').getAttribute('href'), m.icons[0].src].join(' '))`);
+  check('the icon takes over the colour', (await icons()) === '/icon/2060c9/180.png /icon/2060c9/192.png', await icons());
+  await a.click('button[title="Eigene Farbe"]');
+  await a.type('dialog input', '#0a7');
+  await a.click('dialog button.main', 'Übernehmen');
+  await sleep(400);
+  check('a colour of one\'s own', (await icons()).startsWith('/icon/00aa77/180.png'), await icons());
   await a.click('.set', 'Still lesen');
   await sleep(500);
   await a.type('input[autocomplete=given-name]', 'Anna-Lena');
@@ -207,7 +256,7 @@ await step('leaving', async () => {
 });
 await step('account deletion', async () => {
   const remove = async (p, name) => {
-    await p.go('/einstellungen');
+    await p.go('/settings');
     await p.click('.set', 'Konto löschen');
     await p.type('dialog input[type=password]', 'wrong-password');
     await p.click('dialog .hold', undefined, { hold: 1300, wait: 900 });

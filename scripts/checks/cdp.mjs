@@ -53,7 +53,7 @@ export function client() {
 export async function signIn(index = 0) {
   if (!LOCAL) throw new Error(`The test accounts exist only on the local server, not on ${BASE}.`);
   const c = client();
-  const r = await c.call('POST', 'auth/login', { email: PEOPLE[index].email, password: PASSWORD });
+  const r = await c.call('POST', 'auth/login', { email: PEOPLE[index].email, password: PASSWORD }, { 'CF-Connecting-IP': `10.2.${Date.now() % 250}.${index}` });
   if (!c.cookie) throw new Error(`Sign-in as ${PEOPLE[index].email} failed (${r.status} ${r.text}). Is the server running, and was seed.mjs run?`);
   return c;
 }
@@ -71,7 +71,10 @@ export async function browser(name, { cookie, now } = {}) {
   );
   process.on('exit', () => {
     proc.kill();
-    rmSync(dir, { recursive: true, force: true });
+    // The browser may still be writing for a moment.
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 60 });
+    } catch {}
   });
   let target;
   for (let i = 0; i < 60 && !target; i++) {

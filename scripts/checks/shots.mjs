@@ -26,24 +26,21 @@ await b.go('/quiz/23', 900);
 await b.click('.opts button', 'fürchte Gott nicht umsonst', { wait: 900 });
 await save('quiz-phone');
 await b.scheme('dark');
-await b.go('/gruppe', 1500);
+await b.go('/group', 1500);
 await save('group-phone');
-await b.go('/rueckblick', 1500);
-await save('review-phone');
+await b.go('/plan', 1500);
+await save('plan-phone');
 
 // 1200 × 630, without the buttons of the start page.
 await b.send('Network.clearBrowserCookies');
 await b.evaluate('localStorage.clear()');
 await b.scheme('light');
 await b.size(1200, 630, false);
-await b.go('/', 3000);
+await b.go('/', 1500);
 await b.evaluate(`(() => {
   const s = document.createElement('style');
-  s.textContent = 'main > * { zoom: 1.22 } header .btn, .acts, input[type=range], main section ~ section p, main section ~ section ~ section { display: none !important }';
+  s.textContent = 'main > * { zoom: 1.22 } header .btn, .acts, main section ~ section h2, main section ~ section p, main section ~ section ~ section { display: none !important }';
   document.head.append(s);
-  const r = document.querySelector('input[type=range]');
-  r.value = Math.round(Number(r.max) * 0.42);
-  r.dispatchEvent(new Event('input', { bubbles: true }));
 })()`);
 await sleep(500);
 execFileSync('magick', [await b.shot('og-large.png'), '-resize', '1200x630', '-strip', '-define', 'png:compression-level=9', root + 'public/og.png']);

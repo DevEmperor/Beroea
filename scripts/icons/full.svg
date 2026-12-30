@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <!-- Without rounded corners, smaller drawing: iOS and Android cut the shape themselves -->
   <rect width="512" height="512" fill="#f3f4f6"/>
-  <g transform="translate(256 256) scale(.86) translate(-258 -266)">
+  <g transform="translate(256 256) scale({scale}) translate(-258 -266)">
   <rect x="152" y="94" width="270" height="290" rx="24" fill="#15171b"/>
-  <path d="M106 156l52-48h250v262l-48 44z" fill="#d22f38"/>
-  <path d="M360 156l48-48v262l-48 44z" fill="#a81d25"/>
+  <path d="M106 156l52-48h250v262l-48 44z" fill="{top}"/>
+  <path d="M360 156l48-48v262l-48 44z" fill="{side}"/>
   <path d="M372 147v252M384 135v252M396 123v252" fill="none" stroke="#fff" stroke-width="3.500" opacity=".3"/>
   <path d="M140 126h250M124 141h250" fill="none" stroke="#fff" stroke-width="3.500" opacity=".28"/>
   <rect x="94" y="154" width="270" height="284" rx="24" fill="#24272d"/>

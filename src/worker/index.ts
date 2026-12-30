@@ -2,6 +2,7 @@ import { getUser, handleAuth, sessionHash } from './auth.ts';
 import { channel } from './channel.ts';
 import type { Env } from './env.ts';
 import { handleGroups, handleInvites } from './groups.ts';
+import { handleIcon, handleManifest } from './icons.ts';
 import { clientIp, rateLimit } from './limits.ts';
 import { handlePush, remind } from './push.ts';
 import { handleMe, handleReading, handleSync, loadState } from './state.ts';
@@ -70,6 +71,8 @@ export default {
         return errorResponse(e);
       }
     }
+    if (url.pathname.startsWith('/icon/')) return handleIcon(req, env, url.pathname);
+    if (url.pathname === '/manifest.webmanifest') return handleManifest(req, env);
     const res = await env.ASSETS.fetch(req);
     // A file of another version is missing for a moment around an update. The page that stands in for unknown
     // addresses must not be kept under its name, because browsers keep files in /assets/ for a year.

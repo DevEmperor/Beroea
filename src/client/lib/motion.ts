@@ -2,7 +2,7 @@ import { tick } from 'svelte';
 import { motion } from './device.svelte.ts';
 import { onNavigate } from './router.svelte.ts';
 
-const ORDER = ['/', '/plan', '/gruppe', '/rueckblick', '/einstellungen'];
+const ORDER = ['/', '/plan', '/group', '/review', '/settings'];
 
 type ViewTransition = { finished: Promise<void>; ready: Promise<void>; skipTransition(): void };
 const start = (change: () => void | Promise<void>): ViewTransition | null => {

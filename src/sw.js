@@ -74,7 +74,7 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(n.title || 'Beröa', {
       body: n.body || '',
       tag: n.tag || 'beroea',
-      icon: '/icon-192.png',
+      icon: n.icon || '/icon-192.png',
       badge: '/badge.png',
       lang: 'de',
       data: { url: n.url || '/' },

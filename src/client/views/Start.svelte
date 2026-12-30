@@ -1,37 +1,21 @@
 <script lang="ts">
   import Check from '@lucide/svelte/icons/check';
   import X from '@lucide/svelte/icons/x';
-  import { onMount } from 'svelte';
-  import { BOOKS, CHAPTERS, dayDate, DAYS } from '../../shared/plan.ts';
+  import { DAYS, daysOf, MONTHS } from '../../shared/plan.ts';
   import Avatar from '../components/Avatar.svelte';
-  import BookEdge from '../components/BookEdge.svelte';
+  import Cells from '../components/Cells.svelte';
   import Mark from '../components/Mark.svelte';
-  import MiniEdge from '../components/MiniEdge.svelte';
-  import { motion } from '../lib/device.svelte.ts';
+  import TwoYears from '../components/TwoYears.svelte';
+  import { list } from '../lib/format.ts';
+  import { contents } from '../lib/progress.ts';
 
-  /** For everyone without an account: what it is, with the real plan to play with. */
-  let at = $state(0);
-  let touched = false;
-  let days = $derived(new Set(Array.from({ length: at + 1 }, (_, i) => i)));
-  let day = $derived(DAYS[at]);
-  let chapters = $derived(DAYS.slice(0, at + 1).reduce((n, d) => n + d.chapters.length, 0));
+  /** For everyone without an account: what it is, with the real plan to look through. */
+  let month = $state(5);
+  /** Someone who is in the middle of the fifth month. */
+  const read = new Set(Array.from({ length: 69 }, (_, i) => i));
+  let minutes = $derived(Math.round(daysOf(month).reduce((n, d) => n + d.minutes, 0) / 15));
 
-  onMount(() => {
-    if (!motion()) return void (at = 100);
-    // Runs through the first months once, so it is clear what the slider does.
-    let frame = 0;
-    const from = performance.now();
-    const run = (now: number) => {
-      if (touched) return;
-      const q = Math.min(1, Math.max(0, now - from) / 2600);
-      at = Math.round(100 * (1 - (1 - q) ** 3));
-      if (q < 1) frame = requestAnimationFrame(run);
-    };
-    frame = requestAnimationFrame(run);
-    return () => cancelAnimationFrame(frame);
-  });
-
-  /** One of the four questions about the 12th of January (data/quiz/2027-01.json). */
+  /** One of the four questions about the 12th of January (data/quiz/month-01.json). */
   const EXAMPLE = {
     q: 'Was sieht Jakob in Bethel im Traum?',
     options: ['Einen Dornbusch, der brennt und bleibt', 'Eine Leiter zum Himmel mit Gottes Engeln', 'Sterne, die sich vor ihm tief verneigen', 'Ein Heer von Engeln, das ihn umlagert'],
@@ -42,28 +26,32 @@
   let picked = $state<number | null>(null);
 
   const friends = [
-    { name: 'Miriam', color: '#2060c9', says: 'liest gerade', sub: 'Hiob 15–17, seit 6 Minuten', live: true, days: new Set(Array.from({ length: 39 }, (_, i) => i)) },
-    { name: 'Tobias', color: '#2a7a3b', says: '', sub: 'Hat heute um 06:50 gelesen', live: false, days: new Set(Array.from({ length: 44 }, (_, i) => i)) },
+    { name: 'Miriam', color: '#2060c9', says: 'liest gerade', sub: 'Hiob 15–17, seit 6 Minuten', live: true, days: new Set(Array.from({ length: 27 }, (_, i) => i)) },
+    { name: 'Tobias', color: '#2a7a3b', says: '', sub: 'Hat heute um 06:50 gelesen', live: false, days: new Set(Array.from({ length: 28 }, (_, i) => i)) },
   ];
 </script>
 
 <div class="start">
   <header class="bar">
     <a class="name" href="/"><Mark size={32} />Beröa</a>
-    <a class="btn tight" href="/anmelden">Anmelden</a>
+    <a class="btn tight" href="/login">Anmelden</a>
   </header>
 
   <section class="first">
     <h1 tabindex="-1">Die ganze Bibel in zwei Jahren, zusammen mit Freunden</h1>
-    <p class="lead">Beröa ist ein Leseplan für 2027 und 2028. Vom 1. bis zum 15. jedes Monats liest du etwa zehn Minuten am Tag. Danach ist Zeit für eigenes Lesen oder für das, was liegen geblieben ist.</p>
-    <div class="acts"><a class="btn main" href="/registrieren">Konto anlegen</a><a class="btn" href="/plan/druck">Den ganzen Plan ansehen</a></div>
+    <p class="lead">Beröa ist ein Leseplan, mit dem du in jedem Monat beginnen kannst. Vom 1. bis zum 15. liest du etwa zehn Minuten am Tag. Danach ist Zeit für eigenes Lesen oder für das, was liegen geblieben ist.</p>
+    <div class="acts"><a class="btn main" href="/register">Konto anlegen</a><a class="btn" href="/plan/print">Den ganzen Plan ansehen</a></div>
   </section>
 
   <section class="try">
-    <BookEdge {days} live={false} />
-    <input type="range" min="0" max="359" bind:value={at} oninput={() => (touched = true)} onpointerdown={() => (touched = true)} aria-label="Tag im Plan" aria-valuetext="{dayDate(day)}, {day.title}" />
-    <p><b>{dayDate(day)}</b><span class="ref">{day.title}</span></p>
-    <p class="soft">So sieht der Schnitt einer Bibel aus, wenn sich jede gelesene Seite färbt. Bis zu diesem Tag sind es {chapters} von {CHAPTERS.length} Kapiteln aus {BOOKS.length} Büchern.</p>
+    <div>
+      <h2>Zwei Jahre auf einen Blick</h2>
+      <p class="soft">Jeder Monat hat 15 Lesungen. Mit jeder, die du abhakst, füllt sich sein Balken. Tippe auf einen Monat, um zu sehen, was dann dran ist.</p>
+    </div>
+    <div class="card">
+      <TwoYears days={read} numbered picked={month} pick={(m) => (month = m)} />
+      <p class="what" aria-live="polite"><b>{MONTHS[month].theme}</b><span>{list(contents(month)).replaceAll('–', '\u2060–\u2060')}</span><small>Etwa {minutes} Minuten am Tag</small></p>
+    </div>
   </section>
 
   <section class="with">
@@ -75,7 +63,7 @@
       {#each friends as f (f.name)}
         <li>
           <div class="who"><Avatar name={f.name} color={f.color} live={f.live} /><span><b>{f.name}</b> {f.says}<small>{f.sub}</small></span></div>
-          <MiniEdge days={f.days} color={f.color} label="Beispiel" />
+          <Cells month={1} days={f.days} due={27} color={f.color} />
         </li>
       {/each}
     </ul>
@@ -102,11 +90,11 @@
   <section class="last">
     <h2>Beröa kostet nichts</h2>
     <p class="soft">Es gibt keine Werbung, und der Quellcode ist offen. In Beröa forschten die Leute täglich in der Schrift, ob es sich so verhielte. So steht es in Apostelgeschichte 17, Vers 11, daher der Name.</p>
-    <a class="btn main" href="/registrieren">Konto anlegen</a>
+    <a class="btn main" href="/register">Konto anlegen</a>
   </section>
 
   <footer>
-    <a href="/impressum">Impressum</a><a href="/datenschutz">Datenschutz</a><a href="https://github.com/DevEmperor/Beroea" target="_blank" rel="noopener noreferrer">Quellcode</a>
+    <a href="/imprint">Impressum</a><a href="/privacy">Datenschutz</a><a href="https://github.com/DevEmperor/Beroea" target="_blank" rel="noopener noreferrer">Quellcode</a>
   </footer>
 </div>
 
@@ -148,68 +136,32 @@
   .try {
     margin: clamp(38px, 8vh, 64px) 0;
   }
-  .try p {
+  .try h2 + p {
     max-width: 38em;
-    text-wrap: pretty;
+    margin-bottom: 18px;
   }
-  .try p:first-of-type {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 14px;
-    align-items: baseline;
-    margin: 6px 0 4px;
-    font-size: 19px;
+  .try .card {
+    padding: 18px 18px 20px;
+    margin: 0;
   }
-  /* Two lines on a phone in any case, so the page stands still while the slider moves. */
-  @media (max-width: 559px) {
-    .try p:first-of-type {
-      display: grid;
+  /* As high as almost every month needs, so the page stands still while someone looks through them. */
+  .what {
+    margin-top: 18px;
+    padding-top: 15px;
+    border-top: 1px solid var(--line);
+    min-height: 139px;
+  }
+  @media (min-width: 760px) {
+    .what {
+      min-height: 115px;
     }
   }
-  input[type='range'] {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 100%;
-    height: 44px;
-    margin: 4px 0 0;
-    background: none;
-    cursor: grab;
-    touch-action: pan-y;
+  .what b,
+  .what span {
+    display: block;
   }
-  input[type='range']:active {
-    cursor: grabbing;
-  }
-  input[type='range']::-webkit-slider-runnable-track {
-    height: 4px;
-    border-radius: 4px;
-    background: var(--line);
-  }
-  input[type='range']::-moz-range-track {
-    height: 4px;
-    border-radius: 4px;
-    background: var(--line);
-  }
-  input[type='range']::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    width: 28px;
-    height: 28px;
-    margin-top: -12px;
-    border-radius: 50%;
-    background: var(--accent);
-    border: 4px solid var(--paper);
-    box-shadow: var(--shade);
-    transition: transform 0.2s var(--out);
-  }
-  input[type='range']::-moz-range-thumb {
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: var(--accent);
-    border: 4px solid var(--paper);
-    box-shadow: var(--shade);
-  }
-  input[type='range']:active::-webkit-slider-thumb {
-    transform: scale(1.15);
+  .what b {
+    font-size: 19px;
   }
   h2 {
     font-size: clamp(24px, 6vw, 32px);

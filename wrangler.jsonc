@@ -9,7 +9,7 @@
   "assets": {
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/assets/*"]
+    "run_worker_first": ["/api/*", "/assets/*", "/icon/*", "/manifest.webmanifest"]
   },
   // One channel per person: every device of that person listens to it.
   "durable_objects": {

@@ -5,7 +5,7 @@
   import { unpackDays } from '../../shared/types.ts';
   import Avatar from '../components/Avatar.svelte';
   import JoinByLink from '../components/JoinByLink.svelte';
-  import MiniEdge from '../components/MiniEdge.svelte';
+  import Cells from '../components/Cells.svelte';
   import NotifySettings from '../components/NotifySettings.svelte';
   import Segmented from '../components/Segmented.svelte';
   import Switch from '../components/Switch.svelte';
@@ -13,7 +13,8 @@
   import { clock, today } from '../lib/clock.svelte.ts';
   import { capital, list, when, word } from '../lib/format.ts';
   import { openSheet } from '../lib/router.svelte.ts';
-  import { readingOf, store } from '../lib/store.svelte.ts';
+  import { monthLabel, monthName } from '../lib/schedule.svelte.ts';
+  import { readingOf, store, todayOf } from '../lib/store.svelte.ts';
   import { toast } from '../lib/toasts.svelte.ts';
 
   let picked = $state(sessionStorage.getItem('beroea.group') ?? '');
@@ -38,14 +39,20 @@
     return `${capital(names)} ${mine ? (read.length === 1 ? 'hast' : 'habt') : read.length === 1 ? 'hat' : 'haben'} ${day.title} schon gelesen`;
   });
 
+  /** Whoever runs the group began in another month: then the group does not read the same every day. */
+  let leader = $derived(members.find((m) => m.role === 'owner' && m.id !== me.id && m.start !== null && m.start !== store.prefs.start));
+  let apart = $derived(leader && !store.prefs.hints.includes('apart') ? { name: leader.name, start: leader.start! } : null);
+  const inPlan = (month: number) => Math.min(23, Math.max(0, month));
+
   function status(m: Member): string {
     const r = readingOf(m);
     if (r) return `Liest gerade ${r.label}`;
     if (!m.share && m.id !== me.id) return 'Zeigt den Fortschritt nicht';
     const days = m.id === me.id ? store.done : unpackDays(m.bits);
-    if (day && days.has(day.id) && m.last) return m.lastOn === today().key ? `Hat ${when(m.last, clock.real)} gelesen` : 'Ist für heute schon fertig';
+    const theirs = todayOf(m);
+    if (theirs.day && days.has(theirs.day.id) && m.last) return m.lastOn === today().key ? `Hat ${when(m.last, clock.real)} gelesen` : 'Ist für heute schon fertig';
     if (m.last) return `Zuletzt gelesen ${when(m.last, clock.real)}`;
-    return 'Hat noch nicht angefangen';
+    return theirs.month < 0 && m.start !== null && m.start !== store.prefs.start ? `Beginnt im ${monthLabel(m.start)}` : 'Hat noch nicht angefangen';
   }
   const set = (c: Parameters<typeof store.setMe>[0]) => store.setMe(c).catch((e) => toast(errorText(e)));
 </script>
@@ -68,7 +75,17 @@
       {#if day && members.length > 1}
         <p class="lead">{summary}</p>
       {/if}
+      {#if apart}
+        <section class="apart">
+          <p>{apart.name} {apart.start > store.prefs.start ? 'beginnt erst' : 'beginnt schon'} im {monthLabel(apart.start)}, dein Plan im {monthLabel(store.prefs.start)}. Wenn du deinen angleichst, lest ihr jeden Tag dasselbe.</p>
+          <div class="acts">
+            <button class="btn tight" onclick={() => (store.setStart(apart!.start, true), toast(`Dein Plan beginnt jetzt im ${monthLabel(store.prefs.start)}`))}>Angleichen</button>
+            <button class="btn tight" onclick={() => store.setPrefs({ hints: [...store.prefs.hints, 'apart'] })}>So lassen</button>
+          </div>
+        </section>
+      {/if}
       <section class="card">
+        <header><h2>{monthName(inPlan(today().month))}<small>Ein Feld für jede der 15 Lesungen</small></h2></header>
         <ul>
           {#each members as m (m.id)}
             {const days = $derived(m.id === me.id ? store.done : unpackDays(m.bits))}
@@ -78,7 +95,7 @@
                 <span class="words"><b>{m.id === me.id ? 'Du' : m.name}</b><small>{status(m)}</small></span>
                 {#if m.share || m.id === me.id}<span class="share">{days.size === 1 ? 'eine Lesung' : `${days.size} Lesungen`}</span>{/if}
               </button>
-              {#if m.share || m.id === me.id}<div class="way"><MiniEdge {days} color={m.color} label="{days.size} von 360 Lesungen" /></div>{/if}
+              {#if m.share || m.id === me.id}<Cells {days} month={inPlan(todayOf(m).month)} due={todayOf(m).day?.id} color={m.color} />{/if}
             </li>
           {/each}
         </ul>
@@ -141,6 +158,18 @@
   }
   h1 {
     overflow-wrap: anywhere;
+  }
+  .apart {
+    padding: 16px 18px;
+    margin-bottom: 16px;
+    border-radius: 20px;
+    background: var(--paper);
+  }
+  .apart .acts {
+    margin-top: 12px;
+  }
+  h2 small {
+    font-weight: 400;
   }
   li {
     padding: 0 18px 17px;

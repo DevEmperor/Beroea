@@ -1,7 +1,8 @@
 <script lang="ts">
   import Check from '@lucide/svelte/icons/check';
   import Plus from '@lucide/svelte/icons/plus';
-  import { onColor, SWATCHES } from '../lib/color.ts';
+  import { onColor, SWATCHES } from '../../shared/color.ts';
+  import { openSheet } from '../lib/router.svelte.ts';
 
   let { value, change }: { value: string; change: (hex: string) => void } = $props();
   let known = $derived(SWATCHES.find((s) => s[0] === value));
@@ -11,10 +12,9 @@
   {#each SWATCHES as [hex, name] (hex)}
     <button type="button" role="radio" aria-checked={value === hex} aria-label={name} title={name} style:--c={hex} onclick={() => change(hex)}><Check /></button>
   {/each}
-  <label style:--c={known ? 'transparent' : value} style:--on={known ? 'inherit' : onColor(value)} class={{ own: !known }} title="Eigene Farbe">
+  <button type="button" role="radio" aria-checked={!known} aria-label="Eigene Farbe" title="Eigene Farbe" style:--c={known ? 'transparent' : value} style:--on={known ? undefined : onColor(value)} class={known ? 'add' : 'own'} onclick={() => openSheet({ kind: 'color' })}>
     {#if known}<Plus />{:else}<Check />{/if}
-    <input type="color" value={value} aria-label="Eigene Farbe" onchange={(e) => change(e.currentTarget.value)} />
-  </label>
+  </button>
 </div>
 <p class="soft">{known ? known[1] : 'Eigene Farbe'}</p>
 
@@ -24,8 +24,7 @@
     grid-template-columns: repeat(5, minmax(0, 44px));
     gap: 10px 12px;
   }
-  button,
-  label {
+  button {
     width: 100%;
     aspect-ratio: 1;
     border-radius: 13px;
@@ -52,21 +51,16 @@
     opacity: 1;
     transform: none;
   }
-  label:not(.own) {
+  .add {
     border: 1.5px dashed var(--field);
     color: var(--soft);
   }
-  label:focus-within {
-    outline: 2.5px solid var(--accent-text);
-    outline-offset: 2px;
+  .add :global(svg) {
+    opacity: 1;
+    transform: none;
   }
-  input {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    cursor: pointer;
+  button:focus-visible {
+    border-radius: 13px;
   }
   p {
     margin-top: 8px;

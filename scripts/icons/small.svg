@@ -2,8 +2,8 @@
   <!-- For 16 and 32 px: fills the square, fewer lines -->
   <rect width="512" height="512" rx="96" fill="#f3f4f6"/>
   <rect x="150" y="60" width="318" height="330" rx="34" fill="#15171b"/>
-  <path d="M56 150l74-62h308v284l-74 70z" fill="#d22f38"/>
-  <path d="M364 142l74-54v284l-74 70z" fill="#a81d25"/>
+  <path d="M56 150l74-62h308v284l-74 70z" fill="{top}"/>
+  <path d="M364 142l74-54v284l-74 70z" fill="{side}"/>
   <rect x="44" y="138" width="326" height="330" rx="34" fill="#24272d"/>
   <path d="M207 206v204M136 272h142" fill="none" stroke="#fff" stroke-width="46" stroke-linecap="round"/>
 </svg>

@@ -1,74 +1,52 @@
 <script lang="ts">
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Printer from '@lucide/svelte/icons/printer';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
-  import { daysOf, MONTH_NAMES, MONTHS, WPM, type PlanMonth } from '../../shared/plan.ts';
+  import { bookName, BOOKS, daysOf, MONTHS } from '../../shared/plan.ts';
   import Count from '../components/Count.svelte';
   import DayRow from '../components/DayRow.svelte';
-  import Segmented from '../components/Segmented.svelte';
+  import TwoYears from '../components/TwoYears.svelte';
   import { today } from '../lib/clock.svelte.ts';
-  import { openSheet } from '../lib/router.svelte.ts';
-  import { findReadings } from '../lib/search.ts';
-  import { store } from '../lib/store.svelte.ts';
+  import { openSheet, route } from '../lib/router.svelte.ts';
+  import { monthLabel, planStart } from '../lib/schedule.svelte.ts';
+  import { searchPlan } from '../lib/search.ts';
+  import { openBefore, openThisMonth, store } from '../lib/store.svelte.ts';
 
   let t = $derived(today());
-  let here = Math.min(23, Math.max(0, today().month));
-  let year = $state(MONTHS[here].year);
-  let opened = $state<number | null>(here);
+  const clamp = (n: number) => Math.min(23, Math.max(0, n));
+  // "/plan?month=5" comes from the overview on "Heute".
+  const asked = route.search.get('month');
+  let picked = $state(clamp(asked === null ? today().month : Number(asked) || 0));
   let onlyOpen = $state(false);
   let searching = $state(false);
   let query = $state('');
   let input = $state<HTMLInputElement>();
 
-  let months = $derived(MONTHS.filter((m) => m.year === year && (!onlyOpen || (m.id <= Math.max(0, t.month) && m.id >= store.prefs.startMonth && daysOf(m.id).some((d) => !store.done.has(d.id))))));
-  // Two columns that do not shift when a month opens.
-  let halves = $derived([months.filter((_, i) => i < Math.ceil(months.length / 2)), months.filter((_, i) => i >= Math.ceil(months.length / 2))]);
-  let hits = $derived(query.trim() ? findReadings(query) : null);
+  let days = $derived(daysOf(picked));
+  let read = $derived(days.filter((d) => store.done.has(d.id)).length);
+  let hits = $derived(query.trim() ? searchPlan(query) : null);
+  /** Everything left open, month by month. What is ticked here stays until the list is closed. */
+  let kept = $state<number[]>([]);
+  let open = $derived(new Set([...openBefore(), ...openThisMonth()].map((d) => d.id)));
+  let openMonths = $derived(MONTHS.map((m) => ({ ...m, days: daysOf(m.id).filter((d) => open.has(d.id) || kept.includes(d.id)) })).filter((m) => m.days.length));
 
   function toggleSearch() {
     searching = !searching;
     if (searching) setTimeout(() => input?.focus(), 30);
     else query = '';
   }
-  const average = (m: PlanMonth) => Math.round(daysOf(m.id).reduce((n, d) => n + d.words, 0) / WPM / 15);
+  function choose(book: number) {
+    query = bookName(book);
+    input?.focus();
+  }
 </script>
-
-{#snippet monthCard(m: PlanMonth)}
-  {const days = $derived(daysOf(m.id))}
-  {const read = $derived(days.filter((d) => store.done.has(d.id)).length)}
-  {const open = $derived(opened === m.id || onlyOpen)}
-  <section class={['month', { open }]}>
-    <button class="title" aria-expanded={open} disabled={onlyOpen} onclick={() => (opened = open ? null : m.id)}>
-      <h2>{MONTH_NAMES[m.m - 1]}</h2>
-      <span class="cnt">{#if read}<Count value={read} /> von 15{:else}etwa {average(m)} Min. am Tag{/if}</span>
-      <span class="chev"><ChevronDown /></span>
-      <span class="theme">{m.theme}</span>
-      <span class="cells" aria-hidden="true">
-        {#each days as d (d.id)}<i class={{ on: store.done.has(d.id), due: t.day?.id === d.id }}></i>{/each}
-      </span>
-    </button>
-    <div class="body">
-      <div inert={!open}>
-        <ul>
-          {#each onlyOpen ? days.filter((d) => !store.done.has(d.id)) : days as d (d.id)}<DayRow day={d} />{/each}
-        </ul>
-        {#if !onlyOpen}
-          <div class="own">
-            <div>Ab dem 16. eigenes Lesen<small>{m.id === t.month && store.book ? `${store.book.title}, ${store.book.read} von ${store.book.total} gelesen` : 'Oder Zeit, um Offenes nachzuholen'}</small></div>
-            {#if m.id === t.month}<button class="btn tight" onclick={() => openSheet({ kind: 'own' })}>{store.book ? 'Ändern' : 'Aussuchen'}</button>{/if}
-          </div>
-        {/if}
-      </div>
-    </div>
-  </section>
-{/snippet}
 
 <div class="head">
   <h1 tabindex="-1">Plan</h1>
-  <Segmented label="Jahr" options={[[2027, '2027'], [2028, '2028']]} value={year} change={(y) => ((year = y), (query = ''))} />
   <div class="tools end">
-    <button class={['btn tight', { picked: onlyOpen }]} aria-pressed={onlyOpen} onclick={() => (onlyOpen = !onlyOpen)}>Nur offene</button>
+    <button class={['btn tight', { picked: onlyOpen }]} aria-pressed={onlyOpen} onclick={() => ((onlyOpen = !onlyOpen), (kept = []))}>Nur offene</button>
     <button class="icon" aria-label={searching ? 'Suche schließen' : 'Eine Stelle suchen'} aria-expanded={searching} onclick={toggleSearch}>
       <span class={['swap', { turned: searching }]}><Search /><X /></span>
     </button>
@@ -83,29 +61,60 @@
 
 {#if hits}
   <section class="card" aria-live="polite">
-    {#if hits.length}
-      <header><h2>{hits.length === 1 ? 'Eine Lesung' : `${hits.length} Lesungen`}</h2></header>
-      <ul>{#each hits as d (d.id)}<DayRow day={d} show="month" />{/each}</ul>
+    {#if hits.books.length}
+      <ul>
+        {#each hits.books as b (b)}
+          <li><button class="set" onclick={() => choose(b)}><span>{bookName(b)}</span><span class="soft">{BOOKS[b].words.length === 1 ? 'ein Kapitel' : `${BOOKS[b].words.length} Kapitel`}</span></button></li>
+        {/each}
+      </ul>
+    {:else if hits.days.length}
+      <header><h2>{hits.days.length === 1 ? 'Eine Lesung' : `${hits.days.length} Lesungen`}</h2></header>
+      <ul>{#each hits.days as d (d.id)}<DayRow day={d} show="month" />{/each}</ul>
     {:else}
       <p class="none">Dazu gibt es keine Lesung. Schreib den Namen eines Buches, wenn du magst mit Kapitel.</p>
     {/if}
   </section>
-{:else if !months.length}
-  <section class="card"><p class="none">In {year} ist nichts offen</p></section>
+{:else if onlyOpen}
+  {#each openMonths as m (m.id)}
+    <section class="card">
+      <header><h2>{monthLabel(planStart() + m.id)}</h2></header>
+      <ul>{#each m.days as d (d.id)}<DayRow day={d} onchange={() => (kept = [...kept, d.id])} />{/each}</ul>
+    </section>
+  {:else}
+    <section class="card"><p class="none">Es ist nichts offen geblieben</p></section>
+  {/each}
 {:else}
-  <div class="months">
-    {#each halves as half, i (i)}<div>{#each half as m (m.id)}{@render monthCard(m)}{/each}</div>{/each}
+  <div class="cols">
+    <div class="all">
+      <section class="card overview"><TwoYears days={store.done} skipped={store.prefs.startMonth} {picked} pick={(m) => (picked = m)} /></section>
+      <a class="link" href="/plan/print"><Printer />Plan zum Ausdrucken</a>
+    </div>
+    <section class="card month">
+      <header>
+        <h2>{monthLabel(planStart() + picked)}<small>{MONTHS[picked].theme}</small></h2>
+        <span class="steps">
+          <span class="nb"><Count value={read} /> von 15</span>
+          <button class="icon" aria-label="Monat zurück" disabled={picked === 0} onclick={() => picked--}><ChevronLeft /></button>
+          <button class="icon" aria-label="Monat vor" disabled={picked === 23} onclick={() => picked++}><ChevronRight /></button>
+        </span>
+      </header>
+      {#key picked}
+        <ul class="list">{#each days as d (d.id)}<DayRow day={d} />{/each}</ul>
+      {/key}
+      <div class="own">
+        <div>Ab dem 16. eigenes Lesen<small>{picked === t.month && store.book ? `${store.book.title}, ${store.book.read} von ${store.book.total} gelesen` : 'Oder Zeit, um Offenes nachzuholen'}</small></div>
+        {#if picked === t.month}<button class="btn tight" onclick={() => openSheet({ kind: 'own' })}>{store.book ? 'Ändern' : 'Aussuchen'}</button>{/if}
+      </div>
+    </section>
   </div>
 {/if}
-
-<a class="link" href="/plan/druck"><Printer />Plan zum Ausdrucken</a>
 
 <style>
   .tools {
     display: flex;
     gap: 4px;
   }
-  .picked {
+  .btn.picked {
     border-color: var(--accent-text);
     background: var(--accent-wash);
   }
@@ -131,99 +140,71 @@
     transform: none;
     filter: none;
   }
-  .find,
-  .body {
+  /* As wide as the cards. The room around the field is for its glow, which would be cut off otherwise. */
+  .find {
     display: grid;
     grid-template-rows: 0fr;
+    margin-inline: -4px;
     transition: grid-template-rows 0.38s var(--out);
   }
-  .find.open,
-  .open > .body {
+  .find.open {
     grid-template-rows: 1fr;
   }
-  .find > div,
-  .body > div {
+  .find > div {
     overflow: hidden;
     visibility: hidden;
     transition: visibility 0.38s;
   }
-  .find.open > div,
-  .open > .body > div {
+  .find.open > div {
     visibility: visible;
   }
   .find input {
-    margin: 3px 3px 18px;
-    width: calc(100% - 6px);
-    max-width: 480px;
+    display: block;
+    width: calc(100% - 8px);
+    margin: 4px 4px 16px;
   }
   .none {
     padding: 18px;
     color: var(--soft);
   }
-  .month {
-    background: var(--paper);
-    border-radius: 20px;
-    margin-bottom: 12px;
-    overflow: hidden;
+  .overview {
+    padding: 17px 18px 20px;
   }
-  .title {
-    width: 100%;
-    padding: 15px 18px 16px;
-    display: grid;
-    grid-template-columns: 1fr auto auto;
-    column-gap: 10px;
+  .all .link {
+    margin: 0 0 18px;
+  }
+  .month header {
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+    padding: 13px 8px 13px 18px;
+    gap: 4px;
+  }
+  .month header .steps {
+    display: flex;
     align-items: center;
   }
-  .title[disabled] {
+  .steps .nb {
+    margin-inline-end: 8px;
+  }
+  .steps button[disabled] {
+    opacity: 0.3;
     cursor: default;
   }
-  .title[disabled] .chev {
-    display: none;
+  .list {
+    animation: arrive 0.28s var(--out);
   }
-  .title:focus-visible {
-    outline-offset: -4px;
-    border-radius: 20px;
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
   }
-  h2 {
-    font-size: 21px;
-  }
-  .cnt,
-  .theme,
-  .chev {
+  h2 small,
+  .own small {
+    display: block;
     color: var(--soft);
-  }
-  .chev {
-    display: grid;
-    transition: transform 0.38s var(--out);
-  }
-  .open .chev {
-    transform: rotate(180deg);
-  }
-  .theme {
-    grid-column: 1/-1;
-  }
-  .cells {
-    grid-column: 1/-1;
-    display: grid;
-    grid-template-columns: repeat(15, 1fr);
-    gap: 3px;
-    margin-top: 11px;
-  }
-  .cells i {
-    height: 9px;
-    border-radius: 3px;
-    background: var(--line);
-    transition: background-color 0.35s;
-  }
-  .cells i.on {
-    background: var(--accent-shape);
-  }
-  .cells i.due:not(.on) {
-    background: none;
-    box-shadow: inset 0 0 0 1.6px var(--accent-text);
-  }
-  .body ul {
-    border-top: 1px solid var(--line);
+    font-size: 15px;
+    font-weight: 400;
   }
   .own {
     display: flex;
@@ -236,17 +217,12 @@
   .own > div {
     flex: 1;
   }
-  .own small {
-    display: block;
-    color: var(--soft);
-    font-size: 15px;
-  }
+  /* On a large screen the overview stands beside the month. */
   @media (min-width: 1000px) {
-    .months {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-      align-items: start;
+    .all {
+      order: 1;
+      position: sticky;
+      top: 30px;
     }
   }
 </style>

@@ -1,9 +1,10 @@
 <script lang="ts">
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import Printer from '@lucide/svelte/icons/printer';
-  import { daysOf, MONTH_NAMES, MONTHS } from '../../shared/plan.ts';
+  import { daysOf } from '../../shared/plan.ts';
   import Switch from '../components/Switch.svelte';
   import { back } from '../lib/router.svelte.ts';
+  import { monthLabel, monthName, planStart, planYears, setPlanStart, startChoices } from '../lib/schedule.svelte.ts';
   import { store } from '../lib/store.svelte.ts';
 
   /** The whole plan on two sheets of A4, one for each year. */
@@ -17,16 +18,22 @@
     <button class="btn main end" onclick={() => print()}><Printer />Drucken</button>
   </div>
   <p class="soft">Der ganze Plan auf zwei Seiten. Im Druckfenster kannst du ihn auch als PDF speichern.</p>
+  {#if store.phase === 'guest'}
+    <label class="begin"><span>Beginnt im</span>
+      <select value={planStart()} onchange={(e) => setPlanStart(Number(e.currentTarget.value))}>
+        {#each startChoices(planStart()) as n (n)}<option value={n}>{monthLabel(n)}</option>{/each}
+      </select></label>
+  {/if}
   {#if store.done.size}<div class="opt"><Switch on={marked} change={(v) => (marked = v)}>Gelesenes ankreuzen</Switch></div>{/if}
 </div>
 
-{#each [2027, 2028] as year (year)}
+{#each planYears() as year (year.from)}
   <section class="page">
-    <h2>{year}</h2>
+    <h2>{year.label}</h2>
     <div class="grid">
-      {#each MONTHS.filter((m) => m.year === year) as m (m.id)}
+      {#each year.months as m (m.id)}
         <div class="m">
-          <h3>{MONTH_NAMES[m.m - 1]}</h3>
+          <h3>{monthName(m.id)}</h3>
           <p>{m.theme}</p>
           <ol>
             {#each daysOf(m.id) as d (d.id)}<li><i class={{ x: marked && store.done.has(d.id) }}></i><span>{d.d}</span>{d.title}</li>{/each}
@@ -46,6 +53,17 @@
   }
   .head {
     margin: 10px 0 8px;
+  }
+  .begin {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+    font-weight: 600;
+  }
+  .begin select {
+    width: auto;
+    font-weight: 400;
   }
   .opt {
     max-width: 380px;

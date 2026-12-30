@@ -8,7 +8,7 @@
 
   let { id }: { id: string } = $props();
   let group = $derived(store.groups.find((g) => g.id === id));
-  let link = $derived(group ? `${location.origin}/einladung/${group.invite}` : '');
+  let link = $derived(group ? `${location.origin}/invite/${group.invite}` : '');
   let copied = $state(false);
   let input = $state<HTMLInputElement>();
   $effect(() => {

@@ -9,9 +9,19 @@ export type Sheet =
   | { kind: 'group'; group: string }
   | { kind: 'member'; group: string; user: string }
   | { kind: 'install' }
+  | { kind: 'color' }
+  | { kind: 'confirm' }
   | { kind: 'email' }
   | { kind: 'password' }
   | { kind: 'delete' };
+
+/** The addresses of version 1.0. They are still in e-mails and in links that were sent to friends. */
+const MOVED: Record<string, string> = {
+  '/gruppe': '/group', '/rueckblick': '/review', '/einstellungen': '/settings', '/plan/druck': '/plan/print', '/anmelden': '/login', '/registrieren': '/register',
+  '/passwort': '/forgot-password', '/neues-passwort': '/reset-password', '/bestaetigen': '/confirm', '/impressum': '/imprint', '/datenschutz': '/privacy',
+};
+const newer = MOVED[location.pathname.replace(/(.)\/$/, '$1')] ?? location.pathname.replace(/^\/einladung\//, '/invite/');
+if (newer !== location.pathname) history.replaceState(history.state, '', newer + location.search + location.hash);
 
 export const route = $state<{ path: string; hash: string; search: URLSearchParams; sheet: Sheet | null }>({
   path: location.pathname,

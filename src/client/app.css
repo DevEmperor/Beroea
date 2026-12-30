@@ -79,6 +79,11 @@ body {
   overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
 }
+/* A page that slides in from the right must not make the document wider: phones would zoom out for that
+   moment, and the bar at the bottom would jump. Clipping on the body is not enough, it is left to the window. */
+#app {
+  overflow-x: clip;
+}
 h1,
 h2,
 h3,

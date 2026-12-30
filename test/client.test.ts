@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { chapterUrl, videoFor } from '../src/client/lib/bible.ts';
 import { duration, list } from '../src/client/lib/format.ts';
-import { BOOKS, CHAPTERS, DAYS, planAt } from '../src/shared/plan.ts';
+import { contents } from '../src/client/lib/progress.ts';
+import { searchPlan } from '../src/client/lib/search.ts';
+import { BOOKS, CHAPTERS, DAYS, monthFrom, monthNumber, planAt, suggestedStart } from '../src/shared/plan.ts';
 import { DEFAULT_PREFS } from '../src/shared/types.ts';
 
+const START = monthNumber(2027, 1);
 const at = (book: string, chapter = 1) => BOOKS[BOOKS.findIndex((b) => b.name === book)].start + chapter - 1;
 
 describe('links into the Bible', () => {
@@ -30,12 +33,56 @@ describe('links into the Bible', () => {
 
 describe('the calendar', () => {
   it('has readings from the 1st to the 15th, then free time', () => {
-    expect(planAt(2026, 12, 31)).toMatchObject({ month: -1, day: null, due: 0 });
-    expect(planAt(2027, 1, 1)).toMatchObject({ month: 0, due: 1 });
-    expect(planAt(2027, 1, 1).day?.title).toBe('1. Mose 1–4');
-    expect(planAt(2027, 2, 16)).toMatchObject({ month: 1, day: null, due: 30 });
-    expect(planAt(2028, 12, 15).day?.id).toBe(359);
-    expect(planAt(2029, 1, 1)).toMatchObject({ month: 24, day: null, due: 360 });
+    expect(planAt(START, 2026, 12, 31)).toMatchObject({ month: -1, day: null, due: 0 });
+    expect(planAt(START, 2027, 1, 1)).toMatchObject({ month: 0, due: 1 });
+    expect(planAt(START, 2027, 1, 1).day?.title).toBe('1. Mose 1–4');
+    expect(planAt(START, 2027, 2, 16)).toMatchObject({ month: 1, day: null, due: 30 });
+    expect(planAt(START, 2028, 12, 15).day?.id).toBe(359);
+    expect(planAt(START, 2029, 1, 1)).toMatchObject({ month: 24, day: null, due: 360 });
+  });
+  it('begins in any month', () => {
+    const march = monthNumber(2027, 3);
+    expect(monthFrom(march)).toEqual({ year: 2027, m: 3 });
+    expect(monthFrom(monthNumber(2028, 12))).toEqual({ year: 2028, m: 12 });
+    expect(planAt(march, 2027, 2, 28)).toMatchObject({ month: -1, day: null, due: 0 });
+    expect(planAt(march, 2027, 3, 1).day?.id).toBe(0);
+    expect(planAt(march, 2028, 1, 2)).toMatchObject({ month: 10, due: 152 });
+    expect(planAt(march, 2029, 2, 15).day?.id).toBe(359);
+    expect(planAt(march, 2029, 3, 1).month).toBe(24);
+  });
+  it('suggests this month in its first days, later the next', () => {
+    expect(suggestedStart(2026, 12, 30)).toBe(START);
+    expect(suggestedStart(2027, 1, 5)).toBe(START);
+    expect(suggestedStart(2027, 1, 6)).toBe(monthNumber(2027, 2));
+  });
+  it('says what a month covers', () => {
+    expect(contents(0).join(', ')).toMatch(/^1\. Mose 1–\d+, .*Markus/);
+    expect(contents(23)).toContain('2. Johannes');
+  });
+});
+
+describe('search', () => {
+  const books = (q: string) => searchPlan(q).books.map((b) => BOOKS[b].name);
+  const days = (q: string) => searchPlan(q).days.map((d) => d.title);
+  it('offers books from the first letter on', () => {
+    expect(books('r')).toEqual(['Richter', 'Rut', 'Römer']);
+    expect(books('R')).toEqual(['Richter', 'Rut', 'Römer']);
+    expect(books('ro')).toEqual([]);
+    expect(books('kor')).toEqual(['1. Korinther', '2. Korinther']);
+    expect(books('1')).toContain('1. Samuel');
+    expect(books('gen')).toEqual([]);
+  });
+  it('finds the readings of a book or a chapter', () => {
+    for (const q of ['Rö', 'ro', 'roem', 'Römer']) expect(days(q).length, q).toBeGreaterThan(3);
+    expect(days('Römer 8')).toHaveLength(1);
+    expect(days('roemer 8,28')).toEqual(days('Römer 8'));
+    expect(days('1 mose 1')).toEqual(['1. Mose 1–4']);
+    expect(days('Genesis 1')).toEqual(['1. Mose 1–4']);
+    expect(days('Kor 13')).toHaveLength(2);
+    expect(days('Römer 99')).toEqual([]);
+  });
+  it('finds nothing for anything else', () => {
+    for (const q of ['', '  ', 'xyz', '12', '?']) expect(searchPlan(q), q).toMatchObject({ books: [], days: [] });
   });
 });
 

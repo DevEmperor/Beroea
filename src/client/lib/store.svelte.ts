@@ -1,8 +1,10 @@
-import { DAYS, readingSpan, WPM, type PlanDay } from '../../shared/plan.ts';
+import { DAYS, planAt, readingSpan, WPM, type DayInfo, type PlanDay } from '../../shared/plan.ts';
 import { DEFAULT_PREFS, packDays, unpackDays, type Group, type LiveMessage, type Me, type Member, type OwnBook, type Prefs, type QuizResult, type Reading, type State, type SyncRequest, type Tick } from '../../shared/types.ts';
 import { api, ApiError } from './api.ts';
 import { clock, setServerTime, stamp, today } from './clock.svelte.ts';
+import { DEFAULT_COLOR } from '../../shared/color.ts';
 import { setAccent } from './device.svelte.ts';
+import { guestStart, planStart, setPlanStart } from './schedule.svelte.ts';
 import { serverVersion } from './update.svelte.ts';
 
 /**
@@ -99,13 +101,23 @@ class Store {
 
   private fetchedAt = 0;
   private refreshing: Promise<void> | null = null;
+  /** Counts what came in over the live connection. */
+  private heard = 0;
+
+  /** An answer that was under way while something came in may be older than that: then ask once more. */
+  private overtaken(heard: number) {
+    if (this.heard !== heard) this.refreshSoon();
+  }
 
   refresh(): Promise<void> {
     this.refreshing ??= (async () => {
+      const heard = this.heard;
       try {
         const s = await api<State | { me: null }>('state');
-        if (s.me) this.take(s as State);
-        else this.forget();
+        if (s.me) {
+          this.take(s as State);
+          this.overtaken(heard);
+        } else this.forget();
       } catch {
         if (this.phase === 'loading') this.phase = 'guest';
       } finally {
@@ -147,6 +159,7 @@ class Store {
     this.quiz = new Map([...this.outbox.quiz, ...s.quiz].map((q) => [q[0], q]));
     this.prefsAt = s.prefsAt;
     this.prefs = { ...DEFAULT_PREFS, ...s.prefs, ...this.outbox.prefs?.value };
+    setPlanStart(this.prefs.start);
     setAccent(s.me.color);
   }
 
@@ -183,8 +196,9 @@ class Store {
     this.groups = [];
     this.running = null;
     this.prefs = DEFAULT_PREFS;
+    setPlanStart(guestStart());
     this.phase = 'guest';
-    setAccent('#c4252d');
+    setAccent(DEFAULT_COLOR);
     void navigator.clearAppBadge?.().catch(() => {});
   }
 
@@ -211,6 +225,7 @@ class Store {
       const body: SyncRequest = { ticks: sent.ticks, own: sent.own, quiz: sent.quiz, ...(sent.prefs ? { prefs: sent.prefs } : {}) };
       // New changes while this is under way go into a new box.
       const mine = { ticks: [...sent.ticks], own: [...sent.own], quiz: [...sent.quiz], prefs: sent.prefs };
+      const heard = this.heard;
       try {
         const s = await api<State>('sync', { body });
         this.outbox = {
@@ -223,6 +238,7 @@ class Store {
         this.pending = this.hasOutbox();
         this.retryMs = 1000;
         this.take(s);
+        this.overtaken(heard);
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) return this.forget();
         if (e instanceof ApiError && (e.status === 400 || e.status === 413)) {
@@ -266,7 +282,20 @@ class Store {
   setPrefs(value: Partial<Prefs>) {
     this.prefs = { ...this.prefs, ...value };
     this.outbox.prefs = { value: { ...this.outbox.prefs?.value, ...value }, at: stamp() };
+    if (value.start !== undefined || value.startMonth !== undefined) {
+      setPlanStart(this.prefs.start);
+      if (this.me) this.updateMember(this.me.id, (m) => ({ ...m, start: this.prefs.start, startMonth: this.prefs.startMonth }));
+    }
     this.queue(500);
+  }
+  /**
+   * Lets the plan begin in another month. What has been read stays read. `fresh`: earlier months do not count
+   * as open, for joining a plan that is under way.
+   */
+  setStart(start: number, fresh = false) {
+    const t = today();
+    const month = planAt(start, t.year, t.m, t.d).month;
+    this.setPrefs({ start, startMonth: fresh ? Math.min(23, Math.max(0, month)) : 0, seenMonth: -1, hints: [...new Set([...this.prefs.hints, 'start'])] });
   }
 
   saveQuiz(day: number, score: number, total: number) {
@@ -405,6 +434,11 @@ class Store {
   }
 
   private syncTimer: ReturnType<typeof setTimeout> | undefined;
+  private refreshSoon() {
+    clearTimeout(this.syncTimer);
+    this.syncTimer = setTimeout(() => void this.refresh(), 150 + Math.random() * 350);
+  }
+
   private receive(m: LiveMessage) {
     switch (m.t) {
       case 'hello':
@@ -418,10 +452,15 @@ class Store {
             ticks.set(t[0], t);
             changed = true;
           }
-          if (changed) this.ticks = ticks;
+          // The echo of what was ticked here is no news.
+          if (changed) {
+            this.ticks = ticks;
+            this.heard++;
+          }
           this.remember();
           return;
         }
+        this.heard++;
         this.updateMember(m.user, (x) => {
           const days = unpackDays(x.bits);
           for (const [day, done] of m.ticks) if (done) days.add(day);
@@ -434,6 +473,7 @@ class Store {
       }
       case 'reading': {
         // The server's clock ends it, whatever this device thinks what time it is.
+        if (m.user !== this.me?.id || m.reading || this.running) this.heard++;
         if (m.user === this.me?.id) this.running = m.reading;
         this.updateMember(m.user, (x) => ({ ...x, reading: m.reading }));
         return;
@@ -441,8 +481,8 @@ class Store {
       case 'bye':
         return void this.refresh();
       case 'sync':
-        clearTimeout(this.syncTimer);
-        this.syncTimer = setTimeout(() => void this.refresh(), 150 + Math.random() * 350);
+        this.heard++;
+        this.refreshSoon();
     }
   }
 }
@@ -464,6 +504,11 @@ export const openThisMonth = (): PlanDay[] => {
   const t = today();
   return DAYS.filter((d) => d.month >= store.prefs.startMonth && d.month === t.month && d.d < t.d && !store.done.has(d.id));
 };
-/** Readings due so far for someone who began with `startMonth`. */
-export const dueFor = (startMonth: number): number => Math.max(0, today().due - startMonth * 15);
+/** Where today stands in the plan of someone from the group, who may have begun in another month. */
+export const todayOf = (m: Member): DayInfo => {
+  const t = today();
+  return planAt(m.start ?? planStart(), t.year, t.m, t.d);
+};
+/** Readings due so far for someone whose first counting month is `startMonth`. */
+export const dueFor = (startMonth: number, due = today().due): number => Math.max(0, due - startMonth * 15);
 

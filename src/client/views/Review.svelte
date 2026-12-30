@@ -4,8 +4,8 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { bookName, BOOKS, CHAPTERS, DAYS, MONTH_NAMES, WPM } from '../../shared/plan.ts';
   import { today } from '../lib/clock.svelte.ts';
-  import { chaptersOf } from '../lib/edge.ts';
   import { duration, list } from '../lib/format.ts';
+  import { chaptersOf } from '../lib/progress.ts';
   import { dueFor, store } from '../lib/store.svelte.ts';
 
   const PARTS: [string, number, number][] = [
@@ -18,7 +18,7 @@
   ];
 
   let t = $derived(today());
-  let chapters = $derived(chaptersOf(store.done, DAYS));
+  let chapters = $derived(chaptersOf(store.done));
   let minutes = $derived([...chapters].reduce((n, c) => n + CHAPTERS[c].words, 0) / WPM);
   let full = $derived(BOOKS.flatMap((b, i) => (b.words.every((_, c) => chapters.has(b.start + c)) ? [bookName(i)] : [])));
   let due = $derived(dueFor(store.prefs.startMonth));
@@ -56,6 +56,8 @@
     const d = new Date(shown.y, shown.m - 1 + by, 1);
     shown = { y: d.getFullYear(), m: d.getMonth() + 1 };
   };
+  /** The calendar goes back to the month of the first reading. */
+  let firstKey = $derived([...byDate.keys(), t.key].sort()[0].slice(0, 7));
   let isNow = $derived(shown.y === t.year && shown.m === t.m);
   let readThere = $derived([...byDate.keys()].filter((k) => k.startsWith(`${shown.y}-${pad(shown.m)}`)).length);
 
@@ -122,7 +124,7 @@
       <header class="months">
         <h2>{MONTH_NAMES[shown.m - 1]} {shown.y}</h2>
         <span class="steps">
-          <button class="icon" aria-label="Monat zurück" disabled={shown.y === 2026 && shown.m === 12} onclick={() => step(-1)}><ChevronLeft /></button>
+          <button class="icon" aria-label="Monat zurück" disabled={`${shown.y}-${pad(shown.m)}` <= firstKey} onclick={() => step(-1)}><ChevronLeft /></button>
           <button class="icon" aria-label="Monat vor" disabled={isNow} onclick={() => step(1)}><ChevronRight /></button>
         </span>
       </header>

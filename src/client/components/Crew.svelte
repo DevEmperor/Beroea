@@ -36,7 +36,7 @@
       </li>
     {/each}
   </ul>
-  {#if people.length > 8 || day}<a class="all" href="/gruppe">Alle ansehen</a>{/if}
+  {#if people.length > 8 || day}<a class="all" href="/group">Alle ansehen</a>{/if}
 </section>
 
 <style>

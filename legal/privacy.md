@@ -162,5 +162,5 @@ Postfach 31 63, 65021 Wiesbaden\
 ## 14. Änderungen
 
 Ändert sich, wie Beröa Daten verarbeitet, passe ich diese Erklärung an. Die aktuelle Fassung steht hier und im
-[Repository auf GitHub](https://github.com/DevEmperor/Beroea/blob/main/legal/datenschutz.md), wo sich auch frühere
+[Repository auf GitHub](https://github.com/DevEmperor/Beroea/blob/main/legal/privacy.md), wo sich auch frühere
 Fassungen nachlesen lassen.

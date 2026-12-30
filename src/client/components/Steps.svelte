@@ -3,8 +3,9 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import X from '@lucide/svelte/icons/x';
   import { today } from '../lib/clock.svelte.ts';
-  import { install, isPhone, push } from '../lib/push.svelte.ts';
+  import { openInstall, push } from '../lib/push.svelte.ts';
   import { navigate, openSheet } from '../lib/router.svelte.ts';
+  import { monthLabel, monthName, planStart } from '../lib/schedule.svelte.ts';
   import { store } from '../lib/store.svelte.ts';
 
   /** The first steps, until all are done or put away. */
@@ -19,7 +20,15 @@
   let steps = $derived.by((): Step[] => {
     const group = store.groups[0];
     const all: (Step | false)[] = [
-      { id: 'tool', text: 'Aussuchen, womit du liest', hint: 'Bibleserver, YouVersion oder deine eigene Bibel', done: has('tool'), run: () => navigate('/einstellungen#lesen') },
+      !store.me!.emailVerified && {
+        id: 'mail',
+        text: 'E-Mail-Adresse bestätigen',
+        hint: 'Der Link ist unterwegs, sieh auch im Spam-Ordner nach',
+        done: false,
+        run: () => openSheet({ kind: 'confirm' }),
+      },
+      { id: 'start', text: 'Festlegen, wann dein Plan beginnt', hint: `Im Moment beginnt er im ${monthLabel(planStart())}`, done: has('start') || store.done.size > 0, run: () => navigate('/settings#plan') },
+      { id: 'tool', text: 'Aussuchen, womit du liest', hint: 'Bibleserver, YouVersion oder deine eigene Bibel', done: has('tool'), run: () => navigate('/settings#reading') },
       {
         id: 'group',
         text: group ? 'Freunde einladen' : 'Eine Gruppe anlegen',
@@ -27,15 +36,14 @@
         done: store.mates.length > 0,
         run: () => openSheet(group ? { kind: 'invite', group: group.id } : { kind: 'new-group' }),
       },
-      (isPhone() || !!install.event || has('home')) && { id: 'home', text: 'Beröa auf den Startbildschirm legen', hint: 'Dann öffnet sich die Seite wie eine App', done: install.done || has('home'), run: () => openSheet({ kind: 'install' }) },
       push.status !== 'unsupported' && {
         id: 'push',
         text: 'Mitteilungen einschalten',
         hint: 'Damit du merkst, wenn jemand zu lesen beginnt',
         done: push.status === 'on',
-        run: () => (push.status === 'home-screen' ? openSheet({ kind: 'install' }) : navigate('/einstellungen#mitteilungen')),
+        run: () => (push.status === 'home-screen' ? openInstall() : navigate('/settings#notifications')),
       },
-      { id: 'first', text: 'Die erste Lesung abhaken', hint: today().month < 0 ? 'Ab dem 1. Januar, oder wenn du magst schon vorher' : 'Tippe auf „Gelesen“, wenn du fertig bist', done: store.done.size > 0, run: () => scrollTo({ top: 0, behavior: 'smooth' }) },
+      { id: 'first', text: 'Die erste Lesung abhaken', hint: today().month < 0 ? `Ab dem 1. ${monthName(0)}, oder wenn du magst schon vorher` : 'Tippe auf „Gelesen“, wenn du fertig bist', done: store.done.size > 0, run: () => scrollTo({ top: 0, behavior: 'smooth' }) },
     ];
     return all.filter((s) => s !== false);
   });

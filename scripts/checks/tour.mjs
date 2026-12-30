@@ -59,12 +59,12 @@ const lea = (await signIn(3)).cookie;
 const all = Object.keys(SIZES);
 const SCENES = [
   ['start', null, null, '/', null, all],
-  ['login', null, null, '/anmelden', null, ['phone', 'desktop']],
-  ['register', null, null, '/registrieren', null, ['phone', 'small', 'desktop']],
-  ['forgot', null, null, '/passwort', null, ['phone']],
-  ['imprint', null, null, '/impressum', null, ['phone', 'desktop']],
-  ['privacy', null, null, '/datenschutz', null, ['phone', 'small']],
-  ['print', null, null, '/plan/druck', null, ['phone', 'desktop']],
+  ['login', null, null, '/login', null, ['phone', 'desktop']],
+  ['register', null, null, '/register', null, ['phone', 'small', 'desktop']],
+  ['forgot', null, null, '/forgot-password', null, ['phone']],
+  ['imprint', null, null, '/imprint', null, ['phone', 'desktop']],
+  ['privacy', null, null, '/privacy', null, ['phone', 'small']],
+  ['print', null, null, '/plan/print', null, ['phone', 'desktop']],
   ['today', jonas, now, '/', null, all],
   ['today-before', jonas, '2026-12-30T21:00', '/', null, ['phone', 'desktop']],
   ['today-free', jonas, '2027-02-20T07:00', '/', null, ['phone', 'desktop']],
@@ -75,24 +75,28 @@ const SCENES = [
   ['today-all', jonas, now, '/', (b) => b.click('.fold', 'Alle 15'), ['phone']],
   ['plan', jonas, now, '/plan', null, all],
   ['plan-open', jonas, now, '/plan', (b) => b.click('button', 'Nur offene'), ['phone', 'desktop']],
+  ['plan-month', jonas, now, '/plan?month=13', null, ['phone', 'desktop']],
+  ['plan-books', jonas, now, '/plan', async (b) => { await b.click('[aria-label="Eine Stelle suchen"]'); await b.type('input[type=search]', 'r'); await sleep(300); }, ['phone', 'desktop']],
   ['plan-search', jonas, now, '/plan', async (b) => { await b.click('[aria-label="Eine Stelle suchen"]'); await b.type('input[type=search]', 'Römer 8'); await sleep(300); }, ['phone', 'small']],
-  ['group', jonas, now, '/gruppe', null, all],
-  ['review', jonas, now, '/rueckblick', null, all],
-  ['settings', jonas, now, '/einstellungen', null, all],
+  ['group', jonas, now, '/group', null, all],
+  ['review', jonas, now, '/review', null, all],
+  ['settings', jonas, now, '/settings', null, all],
   ['quiz', jonas, now, '/quiz/23', null, ['phone', 'desktop']],
   ['quiz-small', jonas, now, '/quiz/11', null, ['small']],
   ['day', jonas, now, '/', (b) => b.click('.row', 'Hiob'), all],
   ['own', jonas, '2027-02-20T07:00', '/', (b) => b.click('button', 'Etwas anderes aussuchen'), ['phone', 'desktop']],
-  ['invite', jonas, now, '/gruppe', (b) => b.click('.more', 'Freunde einladen'), ['phone', 'desktop']],
-  ['group-sheet', jonas, now, '/gruppe', (b) => b.click('[aria-label="Gruppe verwalten"]'), ['phone', 'small']],
-  ['member', jonas, now, '/gruppe', (b) => b.click('li button', 'Miriam'), ['phone', 'desktop']],
-  ['member-long', jonas, now, '/gruppe', (b) => b.click('li button', 'Maximilian'), ['small']],
-  ['install', jonas, now, '/einstellungen', (b) => b.click('.set', 'Startbildschirm'), ['phone']],
-  ['password', jonas, now, '/einstellungen', (b) => b.click('.set', 'Passwort ändern'), ['phone']],
-  ['delete', jonas, now, '/einstellungen', (b) => b.click('.set', 'Konto löschen'), ['phone']],
+  ['invite', jonas, now, '/group', (b) => b.click('.more', 'Freunde einladen'), ['phone', 'desktop']],
+  ['group-sheet', jonas, now, '/group', (b) => b.click('[aria-label="Gruppe verwalten"]'), ['phone', 'small']],
+  ['member', jonas, now, '/group', (b) => b.click('li button', 'Miriam'), ['phone', 'desktop']],
+  ['member-long', jonas, now, '/group', (b) => b.click('li button', 'Maximilian'), ['small']],
+  ['install', jonas, now, '/settings', (b) => b.click('.set', 'Startbildschirm'), ['phone']],
+  ['color', jonas, now, '/settings', (b) => b.click('button[title="Eigene Farbe"]'), ['phone', 'small', 'desktop']],
+  ['confirm', jonas, now, '/settings', (b) => b.click('.set', 'E-Mail-Adresse bestätigen'), ['phone']],
+  ['password', jonas, now, '/settings', (b) => b.click('.set', 'Passwort ändern'), ['phone']],
+  ['delete', jonas, now, '/settings', (b) => b.click('.set', 'Konto löschen'), ['phone']],
 ];
 
-/** Two browsers side by side, one for each half of the pictures. */
+/** Three browsers side by side share the pictures. */
 const jobs = SCENES.filter(([n]) => !only.length || only.some((o) => n === o || (o.endsWith('*') && n.startsWith(o.slice(0, -1)))))
   .flatMap(([n, who, when, path, act, sizes]) => sizes.flatMap((s) => ['light', 'dark'].map((theme) => ({ n, who, when, path, act, s, theme }))))
   // In the dark only one size each: colours do not depend on the width.
@@ -104,6 +108,8 @@ async function worker(k) {
     const title = `${j.n}-${j.s}-${j.theme}`;
     try {
       await b.send('Network.clearBrowserCookies');
+      // Every picture from a network of its own, so the limit for requests stays out of it.
+      await b.send('Network.setExtraHTTPHeaders', { headers: { 'CF-Connecting-IP': `10.1.${k}.${jobs.length}` } });
       if (j.who) await b.send('Network.setCookie', { name: 'beroea_session', value: j.who, url: process.env.BASE ?? 'http://localhost:5190', httpOnly: true });
       await b.go('/robots.txt', 150);
       await b.evaluate(`localStorage.clear(); sessionStorage.clear(); ${j.when ? `localStorage.setItem('beroea.now', '${j.when}')` : ''}`);
@@ -112,7 +118,7 @@ async function worker(k) {
       b.errors.length = 0;
       await b.go(j.path, 700);
       if (j.act) await j.act(b);
-      await sleep(j.n === 'start' ? 2300 : 300);
+      await sleep(300);
       const found = await b.evaluate(LOOK);
       check(title, !found.length && !b.errors.length, [...found.slice(0, 8), ...b.errors.slice(0, 2).map((e) => e.split('\n')[0])].join(' | '));
       await b.shot(title + '.png', { full: !j.act });
@@ -122,6 +128,6 @@ async function worker(k) {
   }
   b.close();
 }
-await Promise.all([worker(1), worker(2)]);
+await Promise.all([worker(1), worker(2), worker(3)]);
 note(`Pictures in ${OUT}`);
 done();

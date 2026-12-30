@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/icon.svg" width="96" height="96" alt="Beröa logo: a closed black Bible with a red page edge">
+  <img src="public/icon.svg" width="96" height="96" alt="Beröa logo: a closed black Bible with a coloured page edge">
 </p>
 
 <h1 align="center">Beröa</h1>
@@ -11,31 +11,31 @@
 
 <p align="center">
   <a href="https://beroea.app"><strong>Open beroea.app</strong></a> ·
-  <a href="https://beroea.app/plan/druck">The reading plan</a> ·
+  <a href="https://beroea.app/plan/print">The reading plan</a> ·
   <a href="#getting-started">Getting started</a> ·
   <a href="CHANGELOG.md">What's new</a>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/today-desktop.webp" width="860" alt="The page for today on a computer: the reading Job 1 to 5 with a button to start, the list of the month, who of the group is reading right now, readings still open and the watchword of the day">
+  <img src="docs/screenshots/today-desktop.webp" width="860" alt="The page for today on a computer: the reading Job 1 to 5 with a button to start, the list of the month, who of the group is reading right now, readings still open and the 24 months of the plan">
 </p>
 
-The plan covers 2027 and 2028. From the 1st to the 15th of every month there is one reading a day, about ten minutes long. The rest of the month is free: to catch up, or to read a book you pick yourself. Beröa shows what is next, opens the chapter in the Bible you like, and lets your group see when you are reading, so others can join in.
+The plan takes two years and begins in the month you choose. From the 1st to the 15th of every month there is one reading a day, about ten minutes long. The rest of the month is free: to catch up, or to read a book you pick yourself. Beröa shows what is next, opens the chapter in the Bible you like, and lets your group see when you are reading, so others can join in.
 
 The name comes from Acts 17:11. In Berea people "examined the Scriptures every day".
 
 <details>
 <summary><strong>Auf Deutsch</strong></summary>
 
-Beröa ist ein kostenloser Leseplan für die ganze Bibel in den Jahren 2027 und 2028. Vom 1. bis zum 15. jedes Monats gibt es eine Lesung am Tag, etwa zehn Minuten lang. Danach ist Zeit für eigenes Lesen oder für das, was liegen geblieben ist. Du siehst, wer aus deiner Gruppe gerade liest, und kannst mitlesen. Einfach [beroea.app](https://beroea.app) öffnen, ein Konto anlegen und deine Freunde mit einem Link einladen.
+Beröa ist ein kostenloser Leseplan für die ganze Bibel in zwei Jahren. Du beginnst, in welchem Monat du möchtest. Vom 1. bis zum 15. jedes Monats gibt es eine Lesung am Tag, etwa zehn Minuten lang. Danach ist Zeit für eigenes Lesen oder für das, was liegen geblieben ist. Du siehst, wer aus deiner Gruppe gerade liest, und kannst mitlesen. Einfach [beroea.app](https://beroea.app) öffnen, ein Konto anlegen und deine Freunde mit einem Link einladen.
 
 </details>
 
 <p align="center">
   <img src="docs/screenshots/today-phone.webp" width="180" alt="The page for today on a phone">
   <img src="docs/screenshots/quiz-phone.webp" width="180" alt="A quiz question about Job 1 to 5 with the right answer and its explanation">
-  <img src="docs/screenshots/group-phone.webp" width="180" alt="The group in the dark theme: everyone's progress as a coloured page edge">
-  <img src="docs/screenshots/review-phone.webp" width="180" alt="Looking back in the dark theme: chapters read in each part of the Bible">
+  <img src="docs/screenshots/group-phone.webp" width="180" alt="The group in the dark theme: everyone's readings of this month">
+  <img src="docs/screenshots/plan-phone.webp" width="180" alt="The plan in the dark theme: 24 months at a glance and the readings of one of them">
 </p>
 
 ## What it does
@@ -45,13 +45,15 @@ Beröa ist ein kostenloser Leseplan für die ganze Bibel in den Jahren 2027 und 
 - One reading for today, with a button that opens the chapter in ERF Bibleserver or YouVersion, in the translation you choose. Or read from paper and just tick it off.
 - What you missed is kept under "Noch offen" and moves along quietly when a new month begins.
 - From the 16th on you read what you like: pick a book of the Bible or write down any other book, and Beröa remembers the chapter.
-- The coloured strip at the top is the page edge of a Bible with all 1189 chapters. What you have read takes on your colour. Move over it and the pages spread apart.
+- Two years at a glance: 24 months, each with a bar that fills up with its 15 readings. A tap opens the month.
+- Search the plan for a book or a chapter, from the first letter on.
 - An overview video by the BibleProject at the start of each book (in German).
 - The watchwords of the day ("Die Losungen") by the Herrnhuter Brüdergemeine.
 
 **Together**
 
-- Invite friends with a link. You see who is reading right now, also when they have put the phone away, and join with one tap.
+- Invite friends with a link. Whoever joins begins in the same month, so you read the same every day.
+- You see who is reading right now, also when they have put the phone away, and join with one tap.
 - A notification when somebody starts to read, if you want one. Also a daily reminder at a time you set.
 - "Still lesen" (read quietly) keeps a reading to yourself, and you can hide your progress altogether.
 
@@ -64,7 +66,7 @@ Beröa ist ein kostenloser Leseplan für die ganze Bibel in den Jahren 2027 und 
 
 - Runs in the browser on phone, tablet and computer, can be put on the home screen like an app, and shows ticks on all your devices at once.
 - Works without a connection. What you tick offline is sent later.
-- Light and dark, your own colour, and animations that can be switched off.
+- Light and dark, animations that can be switched off, and your own colour, which the app icon takes on as well.
 - The whole plan can be printed on two pages.
 
 ## The plan

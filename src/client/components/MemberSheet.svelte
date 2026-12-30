@@ -5,13 +5,12 @@
   import { clock } from '../lib/clock.svelte.ts';
   import { when } from '../lib/format.ts';
   import { closeSheet } from '../lib/router.svelte.ts';
-  import { dueFor, readingOf, store } from '../lib/store.svelte.ts';
+  import { dueFor, readingOf, store, todayOf } from '../lib/store.svelte.ts';
   import { toast } from '../lib/toasts.svelte.ts';
-  import Avatar from './Avatar.svelte';
   import DayRow from './DayRow.svelte';
   import Hold from './Hold.svelte';
-  import MiniEdge from './MiniEdge.svelte';
   import Sheet from './Sheet.svelte';
+  import TwoYears from './TwoYears.svelte';
 
   let { id, user }: { id: string; user: string } = $props();
   let group = $derived(store.groups.find((g) => g.id === id));
@@ -19,7 +18,7 @@
   let self = $derived(user === store.me?.id);
   let days = $derived(self ? store.done : unpackDays(m?.bits ?? ''));
   let chapters = $derived([...days].reduce((n, d) => n + DAYS[d].chapters.length, 0));
-  let due = $derived(dueFor(m?.startMonth ?? 0));
+  let due = $derived(m ? dueFor(m.startMonth, todayOf(m).due) : 0);
   let reading = $derived(m ? readingOf(m) : null);
   $effect(() => {
     if (!m) closeSheet();
@@ -41,13 +40,13 @@
   <Sheet title={self ? 'Du' : m.name}>
     {#snippet sub()}{m.role === 'owner' ? 'Verwaltet die Gruppe' : `Dabei seit ${new Date(m.joined).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}`}{/snippet}
     {#if m.share || self}
-      <div class="way"><Avatar name={m.name} color={m.color} live={!!reading} /><div><MiniEdge {days} color={m.color} label="{chapters} von 1189 Kapiteln" /></div></div>
       <dl>
         <div><dt>Kapitel gelesen</dt><dd>{chapters} von 1189</dd></div>
         <div><dt>Bisher vorgesehene Lesungen</dt><dd>{Math.min(days.size, due)} von {due}</dd></div>
         {#if m.last}<div><dt>Zuletzt gelesen</dt><dd>{when(m.last, clock.real)}</dd></div>{/if}
         {#if m.quiz[1]}<div><dt>Quiz</dt><dd>{m.quiz[0]} von {m.quiz[1]} richtig</dd></div>{/if}
       </dl>
+      <div class="way"><TwoYears {days} start={m.start ?? undefined} color={m.color} skipped={m.startMonth} /></div>
       {#if reading && reading.day !== null && !self}
         <h3>Liest gerade</h3>
         <ul class="now"><DayRow day={DAYS[reading.day]} show="month" /></ul>
@@ -66,13 +65,7 @@
 
 <style>
   .way {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin: 6px 0 10px;
-  }
-  .way > div {
-    flex: 1;
+    margin-top: 12px;
   }
   dl div {
     display: flex;

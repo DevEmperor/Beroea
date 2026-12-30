@@ -61,7 +61,7 @@
       <p class="wrong" role="alert">{wrong}</p>
       <button class="btn main wide">Speichern und anmelden</button>
     </form>
-    {#if wrong}<a class="link" href="/passwort">Einen neuen Link anfordern</a>{/if}
+    {#if wrong}<a class="link" href="/forgot-password">Einen neuen Link anfordern</a>{/if}
   {/if}
 </div>
 
