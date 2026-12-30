@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 – 2026-12-30
+
+- The section about Beröa in the settings says who made it.
+
 ## 1.1.0 – 2026-12-30
 
 - **Begin when you like.** The plan is no longer tied to 2027 and 2028. It takes two years from the month you choose in the settings. Whoever joins a group begins in the same month as the group, and a group page points out when somebody's plan runs apart.

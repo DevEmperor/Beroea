@@ -1,5 +1,6 @@
 <script lang="ts">
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import Heart from '@lucide/svelte/icons/heart';
   import { onMount } from 'svelte';
   import { DAYS, MONTHS } from '../../shared/plan.ts';
   import type { Prefs } from '../../shared/types.ts';
@@ -164,6 +165,10 @@
       {:else}
         <p class="set soft">Version {VERSION}</p>
       {/if}
+      <p class="made soft">
+        <span lang="en">Made with <Heart role="img" aria-label="love" /> by DevEmperor (Jannis Zahn)</span>
+        <em lang="la">Soli Deo Gloria</em>
+      </p>
     </section>
   </div>
 </div>
@@ -179,6 +184,21 @@
   }
   .pad .hint {
     margin-top: 8px;
+  }
+  .made {
+    display: grid;
+    gap: 4px;
+    padding: 18px 18px 20px;
+    border-top: 1px solid var(--line);
+    font-size: 15px;
+    text-align: center;
+  }
+  .made :global(svg) {
+    width: 1.05em;
+    height: 1.05em;
+    vertical-align: -0.16em;
+    color: #e5383b;
+    fill: currentColor;
   }
   .mail {
     overflow-wrap: anywhere;
