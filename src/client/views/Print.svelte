@@ -2,6 +2,7 @@
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import Printer from '@lucide/svelte/icons/printer';
   import { daysOf } from '../../shared/plan.ts';
+  import Mark from '../components/Mark.svelte';
   import Select from '../components/Select.svelte';
   import Switch from '../components/Switch.svelte';
   import { back } from '../lib/router.svelte.ts';
@@ -10,6 +11,8 @@
 
   /** The whole plan on two sheets of A4, one for each year. */
   let marked = $state(true);
+  /** "2. Könige 24–25, 2. Chronik 36" may break after the comma only. */
+  const breaking = (title: string) => title.split(', ').map((t) => t.replace(/ /g, '\u00a0')).join(', ');
 </script>
 
 <div class="screen">
@@ -27,14 +30,16 @@
 
 {#each planYears() as year (year.from)}
   <section class="page">
-    <h2>{year.label}</h2>
+    <header><h2>{year.label}</h2><span class="name">Die Bibel in zwei Jahren<Mark size={22} /></span></header>
     <div class="grid">
       {#each year.months as m (m.id)}
         <div class="m">
           <h3>{monthName(m.id)}</h3>
           <p>{m.theme}</p>
           <ol>
-            {#each daysOf(m.id) as d (d.id)}<li><i class={{ x: marked && store.done.has(d.id) }}></i><span>{d.d}</span>{d.title}</li>{/each}
+            {#each daysOf(m.id) as d (d.id)}
+              <li><i>{#if marked && store.done.has(d.id)}<svg viewBox="0 0 10 10" aria-label="gelesen"><path d="M1.6 5.4 4 8 8.6 2" /></svg>{/if}</i><span class="d">{d.d}</span><span>{breaking(d.title)}</span></li>
+            {/each}
           </ol>
         </div>
       {/each}
@@ -100,92 +105,142 @@
     font-size: 15.5px;
     line-height: 1.55;
   }
-  li span {
+  .d {
     width: 1.35em;
     text-align: end;
     color: var(--soft);
     flex: none;
   }
+  /* A tick is drawn, not a coloured field: browsers leave out backgrounds when they print. */
   i {
-    width: 11px;
-    height: 11px;
+    position: relative;
+    top: 1px;
+    width: 12px;
+    height: 12px;
     border: 1px solid var(--field);
     border-radius: 3px;
     flex: none;
-    align-self: center;
   }
-  i.x {
-    background: var(--accent-shape);
-    border-color: var(--accent-shape);
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
+  i svg {
+    position: absolute;
+    inset: -3px -4px 0 0;
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: var(--accent-text);
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .name {
+    display: none;
   }
   .foot {
     margin-top: 20px;
+  }
+
+  @media (max-width: 560px) {
+    .head .btn {
+      margin-inline-start: 0;
+    }
   }
 
   @page {
     size: A4 portrait;
     margin: 11mm 12mm;
   }
+  /*
+   * Four months side by side, three below each other. Nothing here has a fixed height: a sheet takes about 250 of
+   * the 275 mm, so browsers with larger margins of their own have room, and nothing can ever lie on top of the next sheet.
+   */
   @media print {
     .screen {
       display: none;
     }
     .page {
+      --ink: #000;
+      --soft: #4a4a4a;
+      --field: #6b6b6b;
+      --accent-text: #000;
+      color: #000;
       padding: 0;
       max-width: none;
       break-after: page;
-      height: 272mm;
-      display: flex;
-      flex-direction: column;
-      color: #000;
     }
     .page:last-child {
       break-after: auto;
     }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4mm;
+    }
     h2 {
-      font-size: 20pt;
-      margin-bottom: 3mm;
+      font-size: 21pt;
+      line-height: 1.1;
+      margin: 0;
+    }
+    .name {
+      display: flex;
+      align-items: center;
+      gap: 2.5mm;
+      font-size: 9.5pt;
+      font-weight: 600;
+    }
+    /* The sheet is white, also when the app is dark. */
+    .name :global(.front.front),
+    .name :global(.back.back) {
+      fill: #24272d;
+    }
+    .name :global(.cross.cross) {
+      stroke: #fff;
     }
     .grid {
-      grid-template-columns: repeat(3, 1fr);
-      gap: 4mm 7mm;
-      flex: 1;
-      align-content: space-between;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 5.5mm 5mm;
+    }
+    .m {
+      break-inside: avoid;
+      border-top: 0.35mm solid #000;
+      padding-top: 1.6mm;
     }
     h3 {
-      font-size: 10.5pt;
+      font-size: 11pt;
+      line-height: 1.2;
     }
     .m p {
-      font-size: 7.5pt;
-      color: #444;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      font-size: 7.8pt;
     }
     ol {
-      margin-top: 1mm;
+      margin-top: 1.4mm;
     }
     li {
-      font-size: 8pt;
-      line-height: 1.36;
-      gap: 1.6mm;
-      white-space: nowrap;
+      font-size: 8.6pt;
+      font-stretch: 90%;
+      line-height: 4.35mm;
+      gap: 1.2mm;
     }
-    li span {
-      color: #444;
+    /* Room after it, or "1" and "1. Mose" read as one number. */
+    .d {
+      margin-inline-end: 1.3mm;
     }
     i {
-      width: 2.2mm;
-      height: 2.2mm;
-      border: 0.25mm solid #555;
-      border-radius: 0.5mm;
+      top: 0.35mm;
+      width: 2.5mm;
+      height: 2.5mm;
+      border: 0.2mm solid var(--field);
+      border-radius: 0.6mm;
+    }
+    i svg {
+      inset: -0.8mm -0.9mm 0 0;
+      width: 3.2mm;
+      height: 3.2mm;
+      stroke-width: 1.3;
     }
     .foot {
-      font-size: 8pt;
-      color: #444;
-      margin-top: 3mm;
+      font-size: 8.4pt;
+      margin-top: 5mm;
     }
   }
 </style>

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1 – 2026-12-30
+
+- **The printed plan fits its two sheets again.** The first year ran into the second and both lay on top of each other. Now four months stand side by side in larger type, the sheets no longer depend on the margins of the browser, and what has been read gets a tick that is printed without background colours as well.
+- Other pages are printed without the menu lying over them.
+
 ## 1.6.0 – 2026-12-30
 
 - **An area for whoever runs the app.** It shows accounts, groups and figures, and helps when somebody cannot get into their account. It opens only for the addresses set on the server. The privacy policy describes what can be seen in it.

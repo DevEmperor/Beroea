@@ -667,8 +667,10 @@ select:focus-visible {
 }
 
 @media print {
-  :root {
+  :root,
+  :root[data-theme] {
     --ground: #fff;
+    color-scheme: light;
   }
   body {
     zoom: 1;

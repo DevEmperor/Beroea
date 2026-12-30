@@ -189,5 +189,18 @@ async function worker(k) {
   b.close();
 }
 await Promise.all([worker(1), worker(2), worker(3)]);
+if (!only.length || only.includes('print')) {
+  // On paper: one sheet for each year, also where the browser keeps larger margins than asked for.
+  const b = await browser('tour-paper');
+  for (const [name, when, margin] of [['from January', '2026-12-20T07:00', 0], ['from another month', '2027-08-20T07:00', 0], ['wide margins', '2026-12-20T07:00', 0.75]]) {
+    await b.go('/robots.txt', 150);
+    await b.evaluate(`localStorage.clear(); localStorage.setItem('beroea.now', '${when}')`);
+    await b.go('/plan/print', 900);
+    const { data } = await b.send('Page.printToPDF', margin ? { paperWidth: 8.27, paperHeight: 11.69, marginTop: margin, marginBottom: margin, marginLeft: margin, marginRight: margin } : { preferCSSPageSize: true });
+    const pages = Buffer.from(data, 'base64').toString('latin1').match(/\/Type\s*\/Page\b/g)?.length;
+    check(`printed plan, ${name}`, pages === 2, `${pages} sheets`);
+  }
+  b.close();
+}
 note(`Pictures in ${OUT}`);
 done();

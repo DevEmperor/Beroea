@@ -477,4 +477,14 @@
       color: var(--ink);
     }
   }
+  /* On paper the menu would lie over the page. */
+  @media print {
+    nav,
+    .top {
+      display: none;
+    }
+    .app {
+      display: block;
+    }
+  }
 </style>
