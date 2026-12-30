@@ -81,6 +81,17 @@ await step('beginning of the plan', async () => {
   await a.click('nav a', 'Heute');
   await sees('and in January again', a, 'Hiob 1–5');
 });
+await step('menus', async () => {
+  await a.go('/settings', 900);
+  for (const tool of ['YouVersion', 'ERF Bibleserver']) {
+    await a.click('#reading [role=radio]', tool);
+    await a.click('#reading .choice');
+    const m = await a.evaluate(`(async () => { const l = document.querySelector('.choices:popover-open'); const all = [...l.querySelectorAll('[role=option]')]; l.scrollTop = 1e6; await new Promise((r) => setTimeout(r, 60)); return { below: Math.round(l.getBoundingClientRect().bottom - all.at(-1).getBoundingClientRect().bottom), broken: all.filter((e) => e.offsetHeight > 46 || e.scrollWidth > e.clientWidth).map((e) => e.textContent) }; })()`);
+    check(`${tool}: every translation on one line, nothing empty below`, m.below <= 8 && !m.broken.length, JSON.stringify(m));
+    await a.key('Escape', 'Escape', 27);
+  }
+  await a.click('nav a', 'Heute');
+});
 await step('bar at the bottom', async () => {
   const places = new Set();
   for (const tab of ['Plan', 'Gruppe', 'Rückblick', 'Plan', 'Heute']) {

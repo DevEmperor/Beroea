@@ -22,6 +22,8 @@
   }: { options: Option<T>[]; value: T; change: (v: T) => void; label: string; columns?: number; /** For a value that is not in the list */ shown?: string } = $props();
 
   const id = $props.id();
+  /** A line of the list with its gap */
+  const LINE = 46;
   /** Safari before 17 has no popovers. It keeps the field of the system. */
   const own = 'popover' in HTMLElement.prototype;
 
@@ -31,7 +33,9 @@
   let active = $state(0);
   /** Moved with the keyboard: only then the chosen one needs a ring to show where one stands. */
   let keyed = $state(false);
-  let place = $state({ left: 0, top: 0, height: 0, width: 0, up: false });
+  let up = $state(false);
+  /** What the list needs to show everything on one line each, measured when it opens. */
+  let needs = { width: 0, height: 0 };
 
   let chosen = $derived(options.findIndex((o) => o.value === value));
   let groups = $derived.by(() => {
@@ -43,16 +47,28 @@
     return all;
   });
 
+  // Set directly, not through the state: the size has to be known before the place can be. offsetWidth,
+  // because the list still grows into its size at that moment.
   function measure() {
+    if (!field || !list) return;
+    const room = document.documentElement.clientWidth - 16;
+    Object.assign(list.style, { height: 'auto', width: columns > 1 ? '264px' : 'max-content' });
+    const width = Math.min(room, Math.max(columns > 1 ? 264 : 210, list.offsetWidth + 1, field.offsetWidth));
+    list.style.width = `${width}px`;
+    needs = { width, height: list.offsetHeight };
+  }
+  function put() {
     if (!field || !list) return;
     const r = field.getBoundingClientRect();
     const [w, h] = [document.documentElement.clientWidth, innerHeight];
-    const width = Math.max(columns > 1 ? 264 : 210, r.width);
-    const wanted = Math.min(list.scrollHeight + 2, 344);
+    const wanted = Math.min(needs.height, columns > 1 ? 350 : 480);
     const [below, above] = [h - r.bottom - 14, r.top - 14];
-    const up = below < wanted && above > below;
-    const height = Math.min(wanted, up ? above : below);
-    place = { width, height, up, left: Math.max(8, Math.min(r.left + r.right < w ? r.left : r.right - width, w - width - 8)), top: up ? r.top - height - 6 : r.bottom + 6 };
+    up = below < wanted && above > below;
+    let height = Math.min(wanted, up ? above : below);
+    // Half a line at the end says that it goes on.
+    if (height < needs.height) height = Math.floor((height - 30) / LINE) * LINE + 30;
+    const left = r.left + r.right < w ? r.left : r.right - needs.width;
+    Object.assign(list.style, { height: `${height}px`, left: `${Math.max(8, Math.min(left, w - needs.width - 8))}px`, top: `${up ? r.top - height - 6 : r.bottom + 6}px` });
   }
   const show = (i: number, block: ScrollLogicalPosition = 'nearest') => list?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block });
 
@@ -64,6 +80,7 @@
     keyed = false;
     requestAnimationFrame(async () => {
       measure();
+      put();
       await tick();
       // Only the list scrolls, not the page behind it.
       const el = list?.querySelector<HTMLElement>(`[data-i="${active}"]`);
@@ -111,15 +128,16 @@
   // The page can still be scrolled or turned while the list is open: it stays at its field.
   $effect(() => {
     if (!open) return;
-    const follow = (e: Event) => e.target !== list && measure();
+    const follow = (e: Event) => e.target !== list && put();
     // iPhones before 18.3 do not close it by themselves.
     const beside = (e: Event) => !list!.contains(e.target as Node) && !field!.contains(e.target as Node) && list!.hidePopover();
     addEventListener('scroll', follow, { capture: true, passive: true });
-    addEventListener('resize', follow);
+    const turn = () => (measure(), put());
+    addEventListener('resize', turn);
     document.addEventListener('pointerdown', beside);
     return () => {
       removeEventListener('scroll', follow, { capture: true });
-      removeEventListener('resize', follow);
+      removeEventListener('resize', turn);
       document.removeEventListener('pointerdown', beside);
     };
   });
@@ -148,11 +166,7 @@
     role="listbox"
     aria-label={label}
     bind:this={list}
-    class={['choices', { up: place.up, grid: columns > 1, keyed }]}
-    style:left="{place.left}px"
-    style:top="{place.top}px"
-    style:width="{place.width}px"
-    style:height={place.height ? `${place.height}px` : 'auto'}
+    class={['choices', { up, grid: columns > 1, keyed }]}
     style:--columns={columns}
     onbeforetoggle={opening}
   >

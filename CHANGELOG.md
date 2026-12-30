@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 – 2026-12-30
+
+- A reading that grows from the list into its sheet stays visible on the way. It was hidden behind the sheet and appeared with a flash at the end.
+- On Android "Jetzt lesen" opens the YouVersion app itself when it is installed, not its website first.
+- The menus are exactly as large as their content, and translations have their full names.
+
 ## 1.2.0 – 2026-12-30
 
 - Menus have a look of their own instead of the one of the system. Months stand side by side under their year, the time of the reminder is chosen in quarters of an hour. They work with the keyboard as well.

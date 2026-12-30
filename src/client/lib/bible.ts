@@ -10,21 +10,21 @@ export const TOOLS: Record<Prefs['tool'], { name: string; hint: string }> = {
 
 export const BIBLESERVER: Record<string, string> = {
   LUT: 'Luther 2017',
-  ELB: 'Elberfelder',
+  ELB: 'Elberfelder Bibel',
   EU: 'Einheitsübersetzung',
   HFA: 'Hoffnung für alle',
-  NGÜ: 'Neue Genfer',
+  NGÜ: 'Neue Genfer Übersetzung',
   SLT: 'Schlachter 2000',
-  ZB: 'Zürcher',
-  NLB: 'Neues Leben',
-  GNB: 'Gute Nachricht',
-  NeÜ: 'Neue evangelistische',
+  ZB: 'Zürcher Bibel',
+  NLB: 'Neues Leben Bibel',
+  GNB: 'Gute Nachricht Bibel',
+  NeÜ: 'Neue evangelistische Übersetzung',
 };
 export const YOUVERSION: Record<string, [abbr: string, name: string]> = {
   73: ['HFA', 'Hoffnung für alle'],
   157: ['SCH2000', 'Schlachter 2000'],
   58: ['ELB71', 'Elberfelder 1971'],
-  108: ['NGU2011', 'Neue Genfer'],
+  108: ['NGU2011', 'Neue Genfer Übersetzung'],
   877: ['NBH', 'bibel.heute'],
   51: ['DELUT', 'Luther 1912'],
 };
@@ -53,6 +53,23 @@ export function chapterUrl(prefs: Prefs, chapter: number): string | null {
     return `https://www.bible.com/de/bible/${v}/${b.code}.${c.chapter}.${YOUVERSION[v][0]}`;
   }
   return null;
+}
+
+const YOUVERSION_APP = 'com.sirma.mobile.bible.android';
+/** Firefox shows an error instead of the fallback when the app is missing, so it gets the normal address. */
+const takesIntents = (agent: string) => /Android/.test(agent) && /Chrome\//.test(agent);
+
+/**
+ * What a link to a chapter needs. Browsers on Android decide by themselves whether an address goes to an app
+ * or opens as a page, and Samsung Internet opens the page. An "intent" names the app, and the page is only
+ * the way out when it is not installed. It stays in the same tab, or an empty one would be left behind.
+ * Elsewhere (iPhones too) the normal address leads to the app where the system allows it.
+ */
+export function bibleLink(url: string, agent = navigator.userAgent): { href: string; target?: '_blank'; rel?: string } {
+  if (!url.startsWith('https://www.bible.com/de/') || !takesIntents(agent)) return { href: url, target: '_blank', rel: 'noopener noreferrer' };
+  // Without the language, as in the links the app itself shares.
+  const address = url.replace('https://www.bible.com/de/', 'www.bible.com/');
+  return { href: `intent://${address}#Intent;scheme=https;package=${YOUVERSION_APP};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;S.browser_fallback_url=${encodeURIComponent(url)};end` };
 }
 
 /** "Luther 2017 im Bibleserver" */

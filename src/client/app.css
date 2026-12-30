@@ -521,19 +521,30 @@ select:focus-visible {
   animation-duration: 0.34s;
   animation-timing-function: var(--out);
 }
+/* What is new is painted last: without this the sheet would cover the line that moves into it. */
+:root[data-change='sheet']::view-transition-group(title) {
+  z-index: 1;
+}
 :root[data-change='sheet']::view-transition-new(sheet) {
   animation: sheet-in 0.34s var(--out) both;
 }
-:root[data-change='sheet']::view-transition-old(title),
+/* One and the same line the whole way, not two that blend: their letters are not equally wide. */
+:root[data-change='sheet']::view-transition-old(title) {
+  display: none;
+}
 :root[data-change='sheet']::view-transition-new(title) {
   height: 100%;
   width: auto;
   overflow: visible;
+  animation: none;
 }
 @keyframes sheet-in {
   from {
     transform: translateY(min(60%, 380px));
     opacity: 0;
+  }
+  35% {
+    opacity: 1;
   }
 }
 

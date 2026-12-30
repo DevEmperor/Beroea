@@ -5,7 +5,7 @@
   import Play from '@lucide/svelte/icons/play';
   import { DAYS } from '../../shared/plan.ts';
   import { dayDate } from '../lib/schedule.svelte.ts';
-  import { chapterUrl, videoFor } from '../lib/bible.ts';
+  import { bibleLink, chapterUrl, videoFor } from '../lib/bible.ts';
   import { today } from '../lib/clock.svelte.ts';
   import { list, minutes } from '../lib/format.ts';
   import { closeSheet, navigate } from '../lib/router.svelte.ts';
@@ -58,7 +58,7 @@
       <button class="btn wide" onclick={mark}>Doch nicht gelesen</button>
     {:else}
       {#if !reading}
-        {#if url}<a class="btn main" href={url} target="_blank" rel="noopener noreferrer" onclick={start}><BookOpen />Jetzt lesen</a>
+        {#if url}<a class="btn main" {...bibleLink(url)} onclick={start}><BookOpen />Jetzt lesen</a>
         {:else}<button class="btn main" onclick={start}><BookOpen />Jetzt lesen</button>{/if}
       {/if}
       <button class="btn" onclick={mark}><Check />Gelesen</button>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chapterUrl, videoFor } from '../src/client/lib/bible.ts';
+import { bibleLink, chapterUrl, videoFor } from '../src/client/lib/bible.ts';
 import { duration, list } from '../src/client/lib/format.ts';
 import { contents } from '../src/client/lib/progress.ts';
 import { searchPlan } from '../src/client/lib/search.ts';
@@ -23,6 +23,15 @@ describe('links into the Bible', () => {
     for (const book of ['Ester', 'Psalm', 'Sprüche', 'Matthäus']) expect(server('NGÜ', at(book))).toContain('/NGÜ/');
     expect(you('108', at('Ester'))).toContain('/73/EST.1.HFA');
     expect(you('108', at('Markus'))).toContain('/108/MRK.1.NGU2011');
+  });
+  it('open the YouVersion app on Android, with the page as the way out', () => {
+    const samsung = 'Mozilla/5.0 (Linux; Android 16; SM-A556B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36';
+    const page = you('73', 0)!;
+    const { href, target } = bibleLink(page, samsung);
+    expect(href).toBe('intent://www.bible.com/bible/73/GEN.1.HFA#Intent;scheme=https;package=com.sirma.mobile.bible.android;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;S.browser_fallback_url=https%3A%2F%2Fwww.bible.com%2Fde%2Fbible%2F73%2FGEN.1.HFA;end');
+    expect(target).toBeUndefined();
+    for (const agent of ['Mozilla/5.0 (Android 16; Mobile; rv:148.0) Gecko/148.0 Firefox/148.0', 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile Safari/604.1', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/144.0.0.0 Safari/537.36']) expect(bibleLink(page, agent)).toEqual({ href: page, target: '_blank', rel: 'noopener noreferrer' });
+    expect(bibleLink(chapterUrl(DEFAULT_PREFS, 0)!, samsung).href).toMatch(/^https:\/\/www\.bibleserver\.com/);
   });
   it('are missing for a Bible on paper', () => expect(chapterUrl({ ...DEFAULT_PREFS, tool: 'own' }, 0)).toBeNull());
   it('exist for every chapter, and a video for the start of most readings', () => {

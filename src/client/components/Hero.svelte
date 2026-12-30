@@ -5,7 +5,7 @@
   import Play from '@lucide/svelte/icons/play';
   import UserPlus from '@lucide/svelte/icons/user-plus';
   import { BOOKS, DAYS, MONTH_NAMES, WEEKDAYS, type PlanDay } from '../../shared/plan.ts';
-  import { chapterUrl, readsWith, videoFor } from '../lib/bible.ts';
+  import { bibleLink, chapterUrl, readsWith, videoFor } from '../lib/bible.ts';
   import { clock, today } from '../lib/clock.svelte.ts';
   import { capital, minutes, word } from '../lib/format.ts';
   import { openSheet } from '../lib/router.svelte.ts';
@@ -100,7 +100,7 @@
     <h1>{@render ref(day.title)}</h1>
     <p class="soft">Etwa {minutes(day.minutes)}, <a class="with nb" href="/settings#reading">{readsWith(store.prefs)}</a></p>
     <div class="acts">
-      {#if url}<a class="btn main" href={url} target="_blank" rel="noopener noreferrer" onclick={() => setTimeout(begin, 60, day)}><BookOpen />Jetzt lesen</a>
+      {#if url}<a class="btn main" {...bibleLink(url)} onclick={() => setTimeout(begin, 60, day)}><BookOpen />Jetzt lesen</a>
       {:else}<button class="btn main" onclick={() => begin(day)}><BookOpen />Jetzt lesen</button>{/if}
       <button class="btn" onclick={() => finish(day)}><Check />Gelesen</button>
     </div>
@@ -129,7 +129,7 @@
     <h1>{own.label}</h1>
     <p class="soft">{own.sub}</p>
     <div class="acts">
-      {#if own.url}<a class="btn main" href={own.url} target="_blank" rel="noopener noreferrer" onclick={() => setTimeout(() => ((seen = own!.chapters), store.start(own!)), 60)}><BookOpen />Jetzt lesen</a>
+      {#if own.url}<a class="btn main" {...bibleLink(own.url)} onclick={() => setTimeout(() => ((seen = own!.chapters), store.start(own!)), 60)}><BookOpen />Jetzt lesen</a>
       {:else}<button class="btn main" onclick={() => store.start(own!)}><BookOpen />Jetzt lesen</button>{/if}
       <button class="btn" onclick={finishOwn}><Check />Gelesen</button>
     </div>
