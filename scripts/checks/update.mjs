@@ -35,8 +35,9 @@ for (let i = 0; i < 240 && pages.some((p) => !p.at); i++) {
   version = await health().catch(() => version);
   if (version !== old) newAt ||= Date.now();
   for (const p of pages) {
-    // Without a live connection the page asks when it returns to the screen: do that once.
-    if (!p.live && newAt && !p.poked) p.poked = !(await p.b.evaluate(`void document.dispatchEvent(new Event('visibilitychange'))`));
+    // Without a live connection the page asks when it returns to the screen. For a few seconds after a real
+    // release the old version may still answer somewhere, so return more than once.
+    if (!p.live && newAt && i % 6 === 0) await p.b.evaluate(`void document.dispatchEvent(new Event('visibilitychange'))`);
     if (!p.at && (await p.b.evaluate(NOTICE).catch(() => 0))) p.at = Date.now();
   }
 }
