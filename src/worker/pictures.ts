@@ -1,6 +1,6 @@
 // Profile pictures. The browser of the person makes a small square JPEG, only their groups get to see it.
 import { LIMITS } from '../shared/types.ts';
-import { publicMe, requireUser } from './auth.ts';
+import { isAdmin, publicMe, requireUser } from './auth.ts';
 import { publish } from './channel.ts';
 import type { Env } from './env.ts';
 import { groupMates } from './groups.ts';
@@ -57,18 +57,18 @@ export async function handleMyPicture(req: Request, env: Env, ctx: ExecutionCont
     await env.DB.batch([env.DB.prepare('DELETE FROM pictures WHERE user_id = ?').bind(user.id), env.DB.prepare('UPDATE users SET picture = NULL WHERE id = ?').bind(user.id)]);
   } else throw new HttpError(405, 'method');
   ctx.waitUntil(groupMates(env, user.id).then((m) => publish(env, m, [{ t: 'sync' }])));
-  return json({ ok: true, me: publicMe(user) });
+  return json({ ok: true, me: publicMe(env, user) });
 }
 
-/** GET /api/pictures/:id, for the person and everyone who shares a group with them */
+/** GET /api/pictures/:id, for the person, everyone who shares a group with them, and whoever runs the app */
 export async function handlePictures(req: Request, env: Env, id = ''): Promise<Response> {
   if (req.method !== 'GET') throw new HttpError(405, 'method');
   const user = await requireUser(req, env);
   const row = await env.DB.prepare(
-    `SELECT p.data FROM pictures p WHERE p.id = ?1 AND (p.user_id = ?2
+    `SELECT p.data FROM pictures p WHERE p.id = ?1 AND (p.user_id = ?2 OR ?3
        OR EXISTS (SELECT 1 FROM members a JOIN members b ON b.group_id = a.group_id WHERE a.user_id = ?2 AND b.user_id = p.user_id))`,
   )
-    .bind(id, user.id)
+    .bind(id, user.id, isAdmin(env, user) ? 1 : 0)
     .first<{ data: number[] }>();
   if (!row) throw new HttpError(404, 'not-found');
   return new Response(new Uint8Array(row.data), {

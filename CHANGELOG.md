@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0 – 2026-12-30
+
+- **An area for whoever runs the app.** It shows accounts, groups and figures, and helps when somebody cannot get into their account. It opens only for the addresses set on the server. The privacy policy describes what can be seen in it.
+- Closing a sheet leaves the page where it is, also after a link has led to a certain place on it.
+
 ## 1.5.1 – 2026-12-30
 
 - **The first steps are answered on the spot.** When the plan begins and what you read with is asked in a sheet on "Heute" instead of sending you to the settings. The browser asks about notifications at once, and "Zur Lesung" opens the reading.

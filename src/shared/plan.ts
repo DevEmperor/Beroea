@@ -113,6 +113,8 @@ export function parseReading(text: string): PlanDay['parts'] {
     });
 })();
 
+/** The books of a reading, each once. */
+export const booksOf = (day: PlanDay): number[] => [...new Set(day.parts.map((p) => p.book))];
 export const daysOf = (month: number): PlanDay[] => DAYS.slice(month * DAYS_PER_MONTH, (month + 1) * DAYS_PER_MONTH);
 /** Name of a whole book: "Psalmen", while a reading is "Psalm 7–12". */
 export const bookName = (index: number): string => (BOOKS[index].name === 'Psalm' ? 'Psalmen' : BOOKS[index].name);

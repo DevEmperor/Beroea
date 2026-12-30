@@ -140,8 +140,12 @@ Die Losungen lädt der Server von Beröa bei losungen.de. Dein Gerät hat damit 
 
 ## 11. Verwaltung
 
-Für den Betrieb und um bei Problemen zu helfen kann ich als Betreiber Konten und Gruppen in der Datenbank
-einsehen und löschen. Ich tue das nur aus diesen Anlässen.
+Für den Betrieb und um bei Problemen zu helfen gibt es einen eigenen Bereich, den nur ich als Betreiber öffnen
+kann. Dort sehe ich die Konten mit Name, E-Mail-Adresse, Bild, Einstellungen, Fortschritt und angemeldeten
+Geräten, dazu die Gruppen mit ihren Mitgliedern, und kann in der Datenbank nachsehen. Ich kann Konten und Gruppen
+ändern oder löschen, jemanden in eine Gruppe aufnehmen, Konten überall abmelden und einen Link für ein neues
+Passwort ausstellen. Passwörter sehe ich nicht, und wer still liest, wird auch dort nicht als lesend angezeigt.
+Ich nutze den Bereich nur aus diesen Anlässen.
 
 ## 12. Wie lange Daten gespeichert werden
 

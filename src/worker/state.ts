@@ -66,7 +66,7 @@ export async function loadState(env: Env, user: User): Promise<State> {
   }
 
   return {
-    me: publicMe(user),
+    me: publicMe(env, user),
     prefs: cleanPrefs(JSON.parse(user.prefs || '{}')),
     prefsAt: user.prefs_at,
     ticks: (ticks.results as { day: number; done: 0 | 1; at: number; read_on: string }[]).map((t): Tick => [t.day, t.done, t.at, t.read_on]),
@@ -292,5 +292,5 @@ export async function handleMe(req: Request, env: Env, ctx: ExecutionContext): P
     const visible = keys.some((k) => ['name', 'color', 'share', 'quiet'].includes(k));
     ctx.waitUntil((visible ? groupMates(env, user.id) : Promise.resolve([user.id])).then((m) => publish(env, m, [{ t: 'sync' }])));
   }
-  return json({ ok: true, me: publicMe(user) });
+  return json({ ok: true, me: publicMe(env, user) });
 }

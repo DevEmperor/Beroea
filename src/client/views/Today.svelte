@@ -1,20 +1,22 @@
 <script lang="ts">
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
-  import { daysOf, DAYS, MONTHS } from '../../shared/plan.ts';
+  import { BOOKS, booksOf, daysOf, DAYS, MONTHS } from '../../shared/plan.ts';
   import Count from '../components/Count.svelte';
   import Crew from '../components/Crew.svelte';
   import DayRow from '../components/DayRow.svelte';
   import Hero from '../components/Hero.svelte';
   import InstallHint from '../components/InstallHint.svelte';
+  import Lazy from '../components/Lazy.svelte';
   import Steps from '../components/Steps.svelte';
   import Strip from '../components/Strip.svelte';
   import TwoYears from '../components/TwoYears.svelte';
   import Watchword from '../components/Watchword.svelte';
   import { today } from '../lib/clock.svelte.ts';
   import { capital, word } from '../lib/format.ts';
+  import { LibraryCard } from '../lib/lazy.svelte.ts';
   import { navigate } from '../lib/router.svelte.ts';
   import { monthName } from '../lib/schedule.svelte.ts';
-  import { openBefore, store } from '../lib/store.svelte.ts';
+  import { nextReading, openBefore, store } from '../lib/store.svelte.ts';
 
   let ahead = $state(false);
   let all = $state(false);
@@ -30,6 +32,14 @@
   // A reading ticked in the list of open ones stays there until the page is left, so nothing jumps away.
   let kept = $state<number[]>([]);
   let shownOpen = $derived(DAYS.filter((d) => open.includes(d) || kept.includes(d.id)));
+
+  /** The books of today's reading, and which of them begin with it. */
+  let about = $derived.by(() => {
+    const day = t.day ?? nextReading();
+    if (!day) return null;
+    const books = booksOf(day);
+    return { books, begins: t.day ? books.filter((b) => day.chapters.includes(BOOKS[b].start)) : [] };
+  });
 
   let last = $derived(open.filter((d) => d.month === t.month - 1).length);
   let news = $derived(last > 0 && t.day !== null && t.month > store.prefs.startMonth && store.prefs.seenMonth < t.month);
@@ -50,6 +60,7 @@
     {#if store.mates.length}<Strip />{/if}
     <InstallHint />
     <div class="narrow"><Steps /></div>
+    {#if store.me?.library && about}<Lazy of={LibraryCard} props={about} quiet />{/if}
     <section class="card">
       <header>
         <h2>{monthName(month)}<small>{MONTHS[month].theme}</small></h2>

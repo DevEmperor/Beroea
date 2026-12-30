@@ -35,6 +35,8 @@ export interface Env {
   /** Address for questions, mentioned in account e-mails. */
   SUPPORT_EMAIL?: string;
   APP_URL?: string;
+  /** Secret. Addresses of the accounts that run the app, separated by commas. Only confirmed ones count. */
+  ADMIN_EMAILS?: string;
   VAPID_PUBLIC_KEY?: string;
   /** Secret. Private half of the Web Push key pair (base64url, 32 bytes). */
   VAPID_PRIVATE_KEY?: string;

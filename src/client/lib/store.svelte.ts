@@ -6,7 +6,7 @@ import { cleanPrefs } from '../../shared/clean.ts';
 import { DEFAULT_COLOR } from '../../shared/color.ts';
 import { setAccent } from './device.svelte.ts';
 import { calmDown, celebrate } from './feast.svelte.ts';
-import { keep, kept, OUTBOX, STATE } from './keep.ts';
+import { keep, kept, LIBRARY, OUTBOX, STATE } from './keep.ts';
 import { guestStart, planStart, setPlanStart } from './schedule.svelte.ts';
 import { emptyOutbox, isMe, object, soundOutbox, soundState, type Outbox } from './sound.ts';
 import { serverVersion } from './update.svelte.ts';
@@ -198,6 +198,7 @@ class Store {
   forget() {
     keep(STATE, null);
     keep(OUTBOX, null);
+    keep(LIBRARY, null);
     this.outbox = emptyOutbox();
     this.outboxOf = null;
     this.pending = false;

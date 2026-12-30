@@ -2,8 +2,9 @@
   import BookOpen from '@lucide/svelte/icons/book-open';
   import Check from '@lucide/svelte/icons/check';
   import Help from '@lucide/svelte/icons/circle-question-mark';
+  import LibraryBig from '@lucide/svelte/icons/library-big';
   import Play from '@lucide/svelte/icons/play';
-  import { DAYS } from '../../shared/plan.ts';
+  import { BOOKS, booksOf, DAYS } from '../../shared/plan.ts';
   import { dayDate } from '../lib/schedule.svelte.ts';
   import { bibleLink, chapterUrl, videoFor } from '../lib/bible.ts';
   import { today } from '../lib/clock.svelte.ts';
@@ -58,6 +59,7 @@
   <div class="more">
     {#if video}<a class="link" href={video.url} target="_blank" rel="noopener noreferrer"><Play />Überblick zu {video.about} ansehen</a>{/if}
     {#if store.prefs.quiz}<a class="link" href="/quiz/{id}"><Help />{result ? `Quiz wiederholen, ${result[1]} von ${result[2]} waren richtig` : 'Vier Fragen zu dieser Lesung'}</a>{/if}
+    {#if store.me?.library}{#each booksOf(day) as b (b)}<a class="link" href="/library/{BOOKS[b].code.toLowerCase()}"><LibraryBig />{BOOKS[b].name} im {store.me.library.name}</a>{/each}{/if}
   </div>
   <div class="acts">
     {#if on}

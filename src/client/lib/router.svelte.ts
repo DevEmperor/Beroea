@@ -16,6 +16,9 @@ export type Sheet =
   | { kind: 'start' }
   | { kind: 'tool' }
   | { kind: 'remind' }
+  | { kind: 'library'; part: string; now: string }
+  | { kind: 'admin-user'; user: string }
+  | { kind: 'admin-group'; group: string }
   | { kind: 'confirm' }
   | { kind: 'email' }
   | { kind: 'password' }
@@ -93,6 +96,8 @@ export function back(fallback = '/') {
 
 export function openSheet(sheet: Sheet) {
   const state = { ...history.state, internal: true, sheet: $state.snapshot(sheet) };
+  // With "#words" in the address the browser would jump there again when the sheet closes. It has served its purpose.
+  if (location.hash) write('replaceState', history.state, location.pathname + location.search);
   // From one sheet to the next: the new one replaces the old one. Without an entry it opens all the same.
   write(route.sheet ? 'replaceState' : 'pushState', state);
   route.sheet = sheet;

@@ -12,13 +12,13 @@ export async function groupMates(env: Env, userId: string): Promise<string[]> {
   return [...new Set([userId, ...rows.results.map((r) => r.user_id)])];
 }
 
-async function membersOf(env: Env, groupId: string): Promise<string[]> {
+export async function membersOf(env: Env, groupId: string): Promise<string[]> {
   const rows = await env.DB.prepare('SELECT user_id FROM members WHERE group_id = ?').bind(groupId).all<{ user_id: string }>();
   return rows.results.map((r) => r.user_id);
 }
 
 /** Whoever has been in the group the longest takes it over. A group nobody is left in goes. */
-async function leaveGroup(env: Env, groupId: string, userId: string, role: Role): Promise<void> {
+export async function leaveGroup(env: Env, groupId: string, userId: string, role: Role): Promise<void> {
   if (role === 'owner') {
     const heir = await env.DB.prepare('SELECT user_id FROM members WHERE group_id = ? AND user_id != ? ORDER BY joined_at LIMIT 1').bind(groupId, userId).first<{ user_id: string }>();
     if (heir) await env.DB.prepare("UPDATE members SET role = 'owner' WHERE group_id = ? AND user_id = ?").bind(groupId, heir.user_id).run();

@@ -84,6 +84,17 @@ export interface Me {
   quiet: 0 | 1;
   notify: Notify;
   created: number;
+  /** Runs the app. Missing for everyone else, so nothing tells them that this exists. */
+  admin?: true;
+  /** Texts opened for this account (see worker/library.ts). Missing when there are none. */
+  library?: Library;
+}
+export interface Library {
+  /** Changes with every new content, so browsers may keep the old one for good. */
+  v: string;
+  /** What it is called, and what the menu says, where there is little room. */
+  name: string;
+  short: string;
 }
 
 export interface Reading {
@@ -158,6 +169,91 @@ export type LiveMessage =
   | { t: 'sync' }
   /** The session of this connection has ended. */
   | { t: 'bye' };
+
+// ---- For whoever runs the app (worker/admin.ts, views/Admin.svelte) ----
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  verified: 0 | 1;
+  color: string;
+  picture: string | null;
+  created: number;
+  /** Last time something was ticked. */
+  last: number | null;
+  /** The month in which the plan begins. */
+  start: number;
+  library: 0 | 1;
+  /** Readings done. */
+  days: number;
+  groups: number;
+  /** Last time someone signed in with it. */
+  signedIn: number | null;
+}
+export interface AdminUserDetail extends AdminUser {
+  pendingEmail: string | null;
+  password: boolean;
+  consent: number;
+  share: 0 | 1;
+  quiet: 0 | 1;
+  notify: Notify;
+  prefs: Prefs;
+  startMonth: number;
+  read: number[];
+  quiz: [right: number, asked: number];
+  inGroups: { id: string; name: string; role: Role; joined: number; members: number }[];
+  sessions: { created: number; expires: number; agent: string | null }[];
+  pushDevices: number;
+  /** The latest first: plan day, when it was ticked, date it was read on. */
+  lastTicks: [day: number, at: number, on: string][];
+  own: Pick<OwnBook, 'title' | 'read' | 'total' | 'active'>[];
+  emailsToday: number;
+  /** What the texts are called that can be opened for an account. Null when none are stored. */
+  libraryName: string | null;
+}
+export interface AdminGroup {
+  id: string;
+  name: string;
+  created: number;
+  members: number;
+  owner: string | null;
+}
+export interface AdminGroupDetail {
+  id: string;
+  name: string;
+  invite: string;
+  created: number;
+  members: (AdminUser & { role: Role; joined: number })[];
+}
+export interface AdminStats {
+  users: number;
+  verified: number;
+  newWeek: number;
+  newMonth: number;
+  withoutPassword: number;
+  pictures: number;
+  library: number;
+  everRead: number;
+  readWeek: number;
+  readMonth: number;
+  ticks: number;
+  quizzes: number;
+  ownBooks: number;
+  groups: number;
+  /** People who are in at least one group. */
+  grouped: number;
+  sessions: number;
+  pushDevices: number;
+  reminded: number;
+  emails: number;
+  emailLimit: number;
+  libraryName: string | null;
+  /** Size of the database. */
+  bytes: number;
+  reading: { id: string; name: string; color: string; picture: string | null; label: string; until: number }[];
+  newest: AdminUser[];
+}
 
 export const LIMITS = {
   membersPerGroup: 40,

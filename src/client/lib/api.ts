@@ -58,6 +58,8 @@ const MESSAGES: Record<string, string> = {
   'no-consent': 'Ohne deine Zustimmung kann Beröa nicht speichern, was du gelesen hast',
   'bad-picture': 'Dieses Bild lässt sich nicht verwenden',
   invalid: 'Das lässt sich so nicht speichern. Prüfe, was du geschrieben hast.',
+  'not-found': 'Das gibt es nicht mehr',
+  'own-account': 'Das geht mit deinem eigenen Konto nur in den Einstellungen',
   unauthorized: 'Du bist nicht mehr angemeldet',
   'push-failed': 'Die Probe-Mitteilung kam nicht an. Schalte die Mitteilungen einmal aus und wieder ein.',
 };

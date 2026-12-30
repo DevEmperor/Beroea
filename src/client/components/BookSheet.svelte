@@ -1,10 +1,12 @@
 <script lang="ts">
   import { bookName, BOOKS, DAYS } from '../../shared/plan.ts';
   import { bibleLink, chapterUrl, readsWith } from '../lib/bible.ts';
+  import { LibraryCard } from '../lib/lazy.svelte.ts';
   import { chaptersOf } from '../lib/progress.ts';
   import { VOLUMES } from '../lib/shelf.ts';
   import { store } from '../lib/store.svelte.ts';
   import DayRow from './DayRow.svelte';
+  import Lazy from './Lazy.svelte';
   import Sheet from './Sheet.svelte';
   import Spine from './Spine.svelte';
 
@@ -39,6 +41,7 @@
     <h3>{read ? 'Im Plan geht es weiter mit' : 'Im Plan beginnt es mit'}</h3>
     <ul class="next"><DayRow day={next} show="month" /></ul>
   {/if}
+  {#if store.me?.library}<div class="more"><Lazy of={LibraryCard} props={{ books: [book], flat: true }} quiet /></div>{/if}
 </Sheet>
 
 <style>
@@ -74,6 +77,9 @@
   }
   .next {
     margin-inline: -15px -16px;
+  }
+  .more {
+    margin-top: 20px;
   }
   .next :global(li) {
     background: none;

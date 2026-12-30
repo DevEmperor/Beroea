@@ -1,8 +1,10 @@
+import { handleAdmin } from './admin.ts';
 import { getUser, handleAuth, sessionHash } from './auth.ts';
 import { channel } from './channel.ts';
 import type { Env } from './env.ts';
 import { handleGroups, handleInvites } from './groups.ts';
 import { handleIcon, handleManifest } from './icons.ts';
+import { handleLibrary } from './library.ts';
 import { clientIp, rateLimit } from './limits.ts';
 import { handleMyPicture, handlePictures } from './pictures.ts';
 import { handlePush, remind } from './push.ts';
@@ -23,7 +25,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
   }
   if (area === 'health') return json({ ok: true, version: __APP_VERSION__ });
   // Pictures count on their own: a large group shows many at once.
-  await rateLimit(env.API_LIMIT, `${area === 'pictures' ? 'pictures' : 'api'}:${clientIp(req)}`);
+  await rateLimit(env.API_LIMIT, `${area === 'pictures' || area === 'library' ? area : 'api'}:${clientIp(req)}`);
 
   switch (area) {
     case 'auth':
@@ -50,6 +52,10 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
       return handlePush(req, env, rest);
     case 'watchwords':
       return handleWatchwords(env, rest[0]);
+    case 'library':
+      return handleLibrary(req, env, rest.join('/'));
+    case 'admin':
+      return handleAdmin(req, env, ctx, rest);
     case 'live': {
       if (req.headers.get('Upgrade')?.toLowerCase() !== 'websocket') throw new HttpError(426, 'websocket');
       // Browsers do not apply the same-origin policy to WebSockets, so it is checked here.

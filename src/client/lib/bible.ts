@@ -43,17 +43,17 @@ const lacks = {
 };
 export const isPartial = (prefs: Tool) => (prefs.tool === 'bibleserver' && prefs.bibleserver === 'NGÜ') || (prefs.tool === 'youversion' && prefs.youversion === '108');
 
-/** Address of a chapter in the chosen Bible, or null for a Bible on paper. */
-export function chapterUrl(prefs: Prefs, chapter: number): string | null {
+/** Address of a chapter in the chosen Bible, with "16-18" of these verses in it, or null for a Bible on paper. */
+export function chapterUrl(prefs: Prefs, chapter: number, verses?: string): string | null {
   const c = CHAPTERS[chapter];
   const b = BOOKS[c.book];
   if (prefs.tool === 'bibleserver') {
     const t = !BIBLESERVER[prefs.bibleserver] || (prefs.bibleserver === 'NGÜ' && lacks.NGÜ(c.book)) ? 'LUT' : prefs.bibleserver;
-    return `https://www.bibleserver.com/${encodeURIComponent(t)}/${encodeURIComponent(b.name.replace(' ', ''))}${c.chapter}`;
+    return `https://www.bibleserver.com/${encodeURIComponent(t)}/${encodeURIComponent(b.name.replace(' ', ''))}${c.chapter}${verses ? `%2C${verses}` : ''}`;
   }
   if (prefs.tool === 'youversion') {
     const v = !YOUVERSION[prefs.youversion] || (prefs.youversion === '108' && lacks[108](c.book)) ? '73' : prefs.youversion;
-    return `https://www.bible.com/de/bible/${v}/${b.code}.${c.chapter}.${YOUVERSION[v][0]}`;
+    return `https://www.bible.com/de/bible/${v}/${b.code}.${c.chapter}${verses ? `.${verses}` : ''}.${YOUVERSION[v][0]}`;
   }
   return null;
 }

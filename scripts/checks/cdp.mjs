@@ -28,6 +28,8 @@ export const PEOPLE = [
   { name: 'Hanna', email: 'hanna@example.com', color: '#00757d' },
 ];
 export const PASSWORD = 'local-test-only-1';
+/** Whoever runs the app, as ADMIN_EMAILS in .dev.vars names them (see .dev.vars.example). */
+export const ADMIN = { name: 'Admin', email: 'admin@example.com' };
 
 /** A small API client with a cookie jar of its own. `ip` keeps the people apart for the request limits. */
 export function client() {

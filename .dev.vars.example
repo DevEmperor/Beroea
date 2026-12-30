@@ -5,5 +5,8 @@ VAPID_PRIVATE_KEY=
 APP_URL=http://localhost:5190
 # Empty: links from e-mails are written to the log instead of being sent.
 EMAIL_FROM=
+# Accounts that may open /admin, separated by commas. Only a confirmed address counts. On the real server this
+# is a secret (npx wrangler secret put ADMIN_EMAILS). scripts/checks/admin.mjs uses this one.
+ADMIN_EMAILS=admin@example.com
 # The local server knows no jurisdictions.
 DO_JURISDICTION=

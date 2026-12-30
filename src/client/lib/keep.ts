@@ -46,3 +46,4 @@ export const OUTBOX = 'beroea.outbox';
 export const DEVICE = 'beroea.device';
 export const WATCHWORDS = 'beroea.watchwords';
 export const CODE = 'beroea.code';
+export const LIBRARY = 'beroea.library';

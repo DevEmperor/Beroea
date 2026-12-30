@@ -3,6 +3,7 @@ import { bibleLink, chapterUrl, videoFor } from '../src/client/lib/bible.ts';
 import { arrange, lift, wayUp } from '../src/client/lib/climb.ts';
 import { duration, firstLetter, list } from '../src/client/lib/format.ts';
 import { completes, contents } from '../src/client/lib/progress.ts';
+import { findReferences } from '../src/client/lib/references.ts';
 import { searchPlan } from '../src/client/lib/search.ts';
 import { boards, lengthOf, PARTS, VOLUMES } from '../src/client/lib/shelf.ts';
 import janJun1 from '../src/client/scenes/jan-jun-1.ts';
@@ -191,6 +192,26 @@ describe('the pictures of the months', () => {
       // What moves does so as a whole layer, and there are only a few of them.
       expect(layers.filter((l) => l.move).length, s.text).toBeLessThanOrEqual(9);
     }
+  });
+});
+
+describe('places of the Bible in a text', () => {
+  const found = (text: string) => findReferences(text).filter((p) => p.chapter !== undefined).map((p) => [p.text, BOOKS[CHAPTERS[p.chapter!].book].name, CHAPTERS[p.chapter!].chapter, p.verses].filter((x) => x !== undefined).join(' | '));
+  it('are found one by one', () => {
+    expect(found('Gott ist Licht (1. Joh 1,7.9; 2,1f).')).toEqual(['1. Joh 1,7.9 | 1. Johannes | 1 | 7', '2,1f | 1. Johannes | 2 | 1-2']);
+    expect(found('Jes 52f und Ps 23')).toEqual(['Jes 52f | Jesaja | 52', 'Ps 23 | Psalm | 23']);
+    expect(found('Ex 14 & 20: das Meer')).toEqual(['Ex 14 | 2. Mose | 14', '20 | 2. Mose | 20']);
+    expect(found('Mt 4,23f; 8,1–17; Joh 9,1–8.18–33')).toEqual(['Mt 4,23f | Matthäus | 4 | 23-24', '8,1–17 | Matthäus | 8 | 1-17', 'Joh 9,1–8.18–33 | Johannes | 9 | 1-8']);
+    expect(found('2. Joh 7; Jud 18')).toEqual(['2. Joh 7 | 2. Johannes | 1 | 7', 'Jud 18 | Judas | 1 | 18']);
+  });
+  it('leave everything else alone', () => {
+    for (const text of ['Am 7. August 70', 'Am 26. März', '4,5 Mrd. Jahre', '1. Kor; Eph', 'Gen 77', 'Exil 3', 'S. 182, Sp. 1']) expect(findReferences(text).every((p) => Object.keys(p).length === 1), text).toBe(true);
+    for (const text of ['Ps 1. Das', 'a (Jos 18,9; 24,26) b', 'auf S. 34 und Buch #6, Jos']) expect(findReferences(text).map((p) => p.text).join('')).toBe(text);
+    expect(findReferences('auf S. 34, Buch #6').filter((p) => p.page || p.nr).map((p) => p.page ?? p.nr)).toEqual([34, 6]);
+  });
+  it('lead to the verse', () => {
+    expect(decodeURIComponent(chapterUrl(DEFAULT_PREFS, at('Johannes', 3), '16-18')!)).toBe('https://www.bibleserver.com/LUT/Johannes3,16-18');
+    expect(chapterUrl({ ...DEFAULT_PREFS, tool: 'youversion', youversion: '73' }, at('Johannes', 3), '16')).toBe('https://www.bible.com/de/bible/73/JHN.3.16.HFA');
   });
 });
 

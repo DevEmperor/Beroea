@@ -1,5 +1,5 @@
 import { suggestedStart } from '../shared/plan.ts';
-import { LIMITS, type Me } from '../shared/types.ts';
+import { LIMITS, type Library, type Me } from '../shared/types.ts';
 import { channel, publish } from './channel.ts';
 import { checkCode, provenTicket, sendCode, useProvenTicket } from './codes.ts';
 import { accountMail, sendMail, type MailKind } from './email.ts';
@@ -34,10 +34,18 @@ export interface User {
   prefs: string;
   prefs_at: number;
   created_at: number;
+  /** `Library` as JSON when texts are opened for this account, null otherwise (see library.ts). */
+  library: string | null;
 }
 /** Everything but the password hash, which leaves the database only where a password is checked. */
 export const USER_COLUMNS =
-  "u.id, u.email, u.pending_email, u.name, u.email_verified, u.pw_hash != '' AS has_password, u.color, u.picture, u.share, u.quiet, u.n_start, u.n_done, u.n_remind, u.remind_at, u.tz, u.plan_start, u.start_month, u.prefs, u.prefs_at, u.created_at";
+  "u.id, u.email, u.pending_email, u.name, u.email_verified, u.pw_hash != '' AS has_password, u.color, u.picture, u.share, u.quiet, u.n_start, u.n_done, u.n_remind, u.remind_at, u.tz, u.plan_start, u.start_month, u.prefs, u.prefs_at, u.created_at, CASE WHEN u.library = 1 THEN (SELECT l.data FROM library l WHERE l.id = 'about') END AS library";
+
+/** Whether the account runs the app. An address nobody has confirmed proves nothing. */
+export function isAdmin(env: Env, u: Pick<User, 'email' | 'email_verified'>): boolean {
+  if (!u.email_verified || !env.ADMIN_EMAILS) return false;
+  return env.ADMIN_EMAILS.split(',').some((e) => e.trim().toLowerCase() === u.email.toLowerCase());
+}
 
 function cookie(req: Request, value: string, maxAgeSec: number): string {
   const secure = isLocal(new URL(req.url)) ? '' : '; Secure';
@@ -78,8 +86,10 @@ export async function requireUser(req: Request, env: Env): Promise<User> {
   return u;
 }
 
-export function publicMe(u: User): Me {
+export function publicMe(env: Env, u: User): Me {
   return {
+    ...(isAdmin(env, u) ? { admin: true } : {}),
+    ...(u.library ? { library: JSON.parse(u.library) as Library } : {}),
     id: u.id,
     email: u.email,
     name: u.name,
@@ -95,7 +105,20 @@ export function publicMe(u: User): Me {
   };
 }
 
-const TTL: Record<MailKind, number> = { verify: 7 * DAY, email: 2 * DAY, reset: 3600 * 1000 };
+/** `help`: a password link whoever runs the app passes on by hand. It proves nothing about the address. */
+type LinkKind = MailKind | 'help';
+const TTL: Record<LinkKind, number> = { verify: 7 * DAY, email: 2 * DAY, reset: 3600 * 1000, help: DAY };
+
+/** Makes a link of this kind. The one before stops working. */
+export async function issueLink(env: Env, req: Request, kind: LinkKind, userId: string): Promise<string> {
+  const token = randomToken();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM tokens WHERE (user_id = ? AND kind = ?) OR expires_at < ?').bind(userId, kind, Date.now()),
+    env.DB.prepare('INSERT INTO tokens (token_hash, user_id, kind, expires_at) VALUES (?, ?, ?, ?)').bind(await sha256(token), userId, kind, Date.now() + TTL[kind]),
+  ]);
+  // The token stands behind the #, so it never reaches a server log.
+  return `${env.APP_URL || new URL(req.url).origin}/${kind === 'reset' || kind === 'help' ? 'reset-password' : 'confirm'}#${token}`;
+}
 
 /** How long to wait before the same kind of link may be sent again. The earlier one stays valid. */
 const PAUSE_MS = 2 * 60_000;
@@ -110,28 +133,21 @@ async function sendLink(env: Env, req: Request, kind: MailKind, user: Pick<User,
     console.warn('Too many e-mails today, not sending', kind);
     return false;
   }
-  const token = randomToken();
-  await env.DB.batch([
-    env.DB.prepare('DELETE FROM tokens WHERE (user_id = ? AND kind = ?) OR expires_at < ?').bind(user.id, kind, Date.now()),
-    env.DB.prepare('INSERT INTO tokens (token_hash, user_id, kind, expires_at) VALUES (?, ?, ?, ?)').bind(await sha256(token), user.id, kind, Date.now() + TTL[kind]),
-  ]);
-  // The token stands behind the #, so it never reaches a server log.
-  const url = `${env.APP_URL || new URL(req.url).origin}/${kind === 'reset' ? 'reset-password' : 'confirm'}#${token}`;
-  return sendMail(env, to, accountMail(kind, user.name, url, env.SUPPORT_EMAIL), kind);
+  return sendMail(env, to, accountMail(kind, user.name, await issueLink(env, req, kind, user.id), env.SUPPORT_EMAIL), kind);
 }
 
-async function consumeToken(env: Env, token: unknown, kinds: MailKind[]): Promise<{ userId: string; kind: MailKind }> {
+async function consumeToken(env: Env, token: unknown, kinds: LinkKind[]): Promise<{ userId: string; kind: LinkKind }> {
   const bad = () => new HttpError(400, 'invalid-token', 'The link is invalid or has expired');
   if (typeof token !== 'string' || token.length < 10 || token.length > 200) throw bad();
   const row = await env.DB.prepare('DELETE FROM tokens WHERE token_hash = ? RETURNING user_id, kind, expires_at')
     .bind(await sha256(token))
-    .first<{ user_id: string; kind: MailKind; expires_at: number }>();
+    .first<{ user_id: string; kind: LinkKind; expires_at: number }>();
   if (!row || row.expires_at < Date.now() || !kinds.includes(row.kind)) throw bad();
   return { userId: row.user_id, kind: row.kind };
 }
 
 const EMAIL_RE = /^[^\s@<>"(),:;[\]\\]+@[^\s@<>"(),:;[\]\\]+\.[^\s@<>"(),:;[\]\\.]{2,}$/;
-function checkEmail(v: unknown): string {
+export function checkEmail(v: unknown): string {
   const email = str(v, 'email', 3, 254).toLowerCase();
   if (!EMAIL_RE.test(email)) throw new HttpError(400, 'invalid-email');
   return email;
@@ -158,6 +174,20 @@ const forgetAccess = (env: Env, userId: string): D1PreparedStatement[] => [
   env.DB.prepare('DELETE FROM tokens WHERE user_id = ?').bind(userId),
   env.DB.prepare('DELETE FROM push_subs WHERE user_id = ?').bind(userId),
 ];
+/** Ends every session of an account. */
+export async function signOutEverywhere(env: Env, ctx: ExecutionContext, userId: string): Promise<void> {
+  await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId), ...forgetAccess(env, userId)]);
+  ctx.waitUntil(channel(env, userId).drop());
+}
+/** Deletes an account with all that belongs to it. Its groups go to whoever has been in them the longest. */
+export async function removeAccount(env: Env, ctx: ExecutionContext, userId: string): Promise<void> {
+  const mates = await leaveAllGroups(env, userId);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM users WHERE id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM counters WHERE key IN (?, ?, ?)').bind(`mail:${userId}`, `sync:${userId}`, `picture:${userId}`),
+  ]);
+  ctx.waitUntil(Promise.all([publish(env, mates.filter((m) => m !== userId), [{ t: 'sync' }]), channel(env, userId).drop()]));
+}
 export const COLOR_RE = /^#[0-9a-f]{6}$/;
 
 export async function handleAuth(req: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response> {
@@ -282,13 +312,14 @@ export async function handleAuth(req: Request, env: Env, ctx: ExecutionContext, 
   if (route === 'POST reset') {
     const body = await readJson(req);
     const password = checkPassword(body.password);
-    const { userId } = await consumeToken(env, body.token, ['reset']);
+    const { userId, kind } = await consumeToken(env, body.token, ['reset', 'help']);
+    const proves = kind === 'reset' ? 1 : 0;
     // Nobody had confirmed this address, so someone else may have made the account and put it into a group
     // of their own. Whoever proves now that the address is theirs starts without groups.
     const before = await env.DB.prepare('SELECT email_verified FROM users WHERE id = ?').bind(userId).first<{ email_verified: number }>();
-    const left = before && !before.email_verified ? await leaveAllGroups(env, userId) : [];
+    const left = proves && before && !before.email_verified ? await leaveAllGroups(env, userId) : [];
     await env.DB.batch([
-      env.DB.prepare('UPDATE users SET pw_hash = ?, pending_email = NULL, email_verified = 1 WHERE id = ?').bind(await hashPassword(password), userId),
+      env.DB.prepare('UPDATE users SET pw_hash = ?, pending_email = NULL, email_verified = max(email_verified, ?) WHERE id = ?').bind(await hashPassword(password), proves, userId),
       env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
       ...forgetAccess(env, userId),
     ]);
@@ -348,9 +379,7 @@ export async function handleAuth(req: Request, env: Env, ctx: ExecutionContext, 
   if (route === 'DELETE account') {
     const body = await readJson(req);
     await checkOwner(env, user, body, body.password);
-    const mates = await leaveAllGroups(env, user.id);
-    await env.DB.batch([env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id), env.DB.prepare('DELETE FROM counters WHERE key IN (?, ?)').bind(`mail:${user.id}`, `sync:${user.id}`)]);
-    ctx.waitUntil(Promise.all([publish(env, mates.filter((m) => m !== user.id), [{ t: 'sync' }]), channel(env, user.id).drop()]));
+    await removeAccount(env, ctx, user.id);
     return json({ ok: true }, { headers: { 'Set-Cookie': cookie(req, '', 0) } });
   }
 

@@ -2,8 +2,10 @@
   import BookOpen from '@lucide/svelte/icons/book-open';
   import Calendar from '@lucide/svelte/icons/calendar-days';
   import History from '@lucide/svelte/icons/history';
+  import LibraryBig from '@lucide/svelte/icons/library-big';
   import Settings from '@lucide/svelte/icons/settings';
   import Users from '@lucide/svelte/icons/users';
+  import Wrench from '@lucide/svelte/icons/wrench';
   import { onMount, tick } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import AccountSheets from './components/AccountSheets.svelte';
@@ -13,6 +15,7 @@
   import GroupSheet from './components/GroupSheet.svelte';
   import InstallSheet from './components/InstallSheet.svelte';
   import InviteSheet from './components/InviteSheet.svelte';
+  import Lazy from './components/Lazy.svelte';
   import Mark from './components/Mark.svelte';
   import BookFeast from './components/BookFeast.svelte';
   import Broken from './components/Broken.svelte';
@@ -29,6 +32,7 @@
   import { today } from './lib/clock.svelte.ts';
   import { cover } from './lib/cover.svelte.ts';
   import { setEdge } from './lib/device.svelte.ts';
+  import { Admin, AdminGroupSheet, AdminUserSheet, LibraryContents, LibraryPart, LibraryView } from './lib/lazy.svelte.ts';
   import { checkPush } from './lib/push.svelte.ts';
   import { prepareQuiz } from './lib/quiz.ts';
   import { closeSheet, match, navigate, openSheet, route } from './lib/router.svelte.ts';
@@ -47,18 +51,22 @@
   import Today from './views/Today.svelte';
   import Token from './views/Token.svelte';
 
-  const TABS = [
+  /** `wide`: only in the side bar. On a phone the picture at the top leads to the settings. */
+  let tabs = $derived([
     { path: '/', name: 'Heute', icon: BookOpen },
     { path: '/plan', name: 'Plan', icon: Calendar },
     { path: '/group', name: 'Gruppe', icon: Users },
     { path: '/review', name: 'Rückblick', icon: History },
-    { path: '/settings', name: 'Einstellungen', icon: Settings },
-  ];
+    ...(store.me?.library ? [{ path: '/library', name: store.me.library.short, icon: LibraryBig }] : []),
+    { path: '/settings', name: 'Einstellungen', icon: Settings, wide: true },
+    ...(store.me?.admin ? [{ path: '/admin', name: 'Verwaltung', icon: Wrench, wide: true }] : []),
+  ]);
   const TITLES: Record<string, string> = {
     '/': 'Beröa', '/plan': 'Plan', '/group': 'Gruppe', '/review': 'Rückblick', '/settings': 'Einstellungen', '/login': 'Anmelden', '/register': 'Konto anlegen',
     '/forgot-password': 'Passwort vergessen', '/imprint': 'Impressum', '/privacy': 'Datenschutz', '/plan/print': 'Die Bibel in zwei Jahren',
   };
-  let tab = $derived(TABS.findIndex((t) => t.path === route.path));
+  let part = $derived(match('/library/:part')?.part);
+  let tab = $derived(tabs.findIndex((t) => t.path === (part ? '/library' : route.path)));
   let quizDay = $derived.by(() => {
     const id = Number(match('/quiz/:day')?.day);
     return Number.isInteger(id) && id >= 0 && id < 360 ? id : null;
@@ -72,7 +80,7 @@
   const AUTH: Record<string, 'login' | 'register' | 'forgot'> = { '/login': 'login', '/register': 'register', '/forgot-password': 'forgot' };
 
   $effect(() => {
-    const name = quizDay !== null ? 'Quiz' : (TITLES[route.path] ?? 'Beröa');
+    const name = quizDay !== null ? 'Quiz' : (TITLES[route.path] ?? tabs[tab]?.name ?? 'Beröa');
     document.title = name === 'Beröa' ? name : `${name}, Beröa`;
   });
   // Nobody signed in, or signed in already: the right page instead of an empty one.
@@ -130,8 +138,8 @@
   });
 
   /** A sheet that cannot be drawn goes away again, the page below it stays. */
-  function sheetFailed(e: unknown) {
-    console.error(e);
+  function sheetFailed(e?: unknown) {
+    if (e) console.error(e);
     closeSheet();
     toast('Das ließ sich nicht öffnen. Lade Beröa neu, wenn es wieder passiert.');
   }
@@ -167,18 +175,18 @@
   <div class="wait"><p class="soft">Beröa wird geladen</p></div>
 {:else if inside && !open}
   <div class="app">
-    <nav bind:this={bar} bind:clientWidth={size.w} bind:clientHeight={size.h} aria-label="Hauptmenü">
+    <nav bind:this={bar} bind:clientWidth={size.w} bind:clientHeight={size.h} aria-label="Hauptmenü" style:--tabs={tabs.filter((t) => !t.wide).length}>
       <a class="brand" href="/" tabindex="-1" aria-hidden="true"><Mark size={32} />Beröa</a>
       <i class={['pill', { ready: pill.ready, forward: pill.forward }]} style:--a="{pill.a}px" style:--z="{pill.z}px"></i>
-      {#each TABS as t, i (t.path)}
-        <a class={['tab', { last: i === 4 }]} href={t.path} aria-current={tab === i ? 'page' : undefined}><t.icon /><span>{t.name}</span></a>
+      {#each tabs as t, i (t.path)}
+        <a class={['tab', { wide: t.wide }]} href={t.path} aria-current={tab === i ? 'page' : undefined}><t.icon /><span>{t.name}</span></a>
       {/each}
     </nav>
     <div class={['top', { light: onPicture, deep: onPicture && y > 8 }]} data-ground={onPicture ? `--t${y > 8 ? 0 : cover.tone}` : undefined}>
       <div class="line">
         <a class="brand" href="/"><Mark size={29} />Beröa</a>
         {#if !store.online}<span class="off">Ohne Verbindung</span>{/if}
-        <a class="me" href="/settings" aria-label="Einstellungen" aria-current={tab === 4 ? 'page' : undefined}><Avatar name={store.me!.name} color={store.me!.color} picture={store.me!.picture} live={!!store.reading} size={34} /></a>
+        <a class="me" href="/settings" aria-label="Einstellungen" aria-current={route.path === '/settings' ? 'page' : undefined}><Avatar name={store.me!.name} color={store.me!.color} picture={store.me!.picture} live={!!store.reading} size={34} /></a>
       </div>
     </div>
     <main>
@@ -187,6 +195,9 @@
         {:else if route.path === '/group'}<Group />
         {:else if route.path === '/review'}<Review />
         {:else if route.path === '/settings'}<SettingsView />
+        {:else if part}{#key part}<Lazy of={LibraryPart} props={{ id: part }} />{/key}
+        {:else if route.path === '/library'}<Lazy of={LibraryView} props={{}} />
+        {:else if route.path === '/admin'}<Lazy of={Admin} props={{}} />
         {:else}<Today />{/if}
         {#snippet failed(_, reset)}<Broken {reset} />{/snippet}
       </svelte:boundary>
@@ -224,6 +235,9 @@
       {:else if s.kind === 'start'}<StartSheet />
       {:else if s.kind === 'tool'}<ToolSheet />
       {:else if s.kind === 'remind'}<RemindSheet />
+      {:else if s.kind === 'library'}<Lazy of={LibraryContents} props={{ id: s.part, now: s.now }} quiet onfail={sheetFailed} />
+      {:else if s.kind === 'admin-user'}<Lazy of={AdminUserSheet} props={{ id: s.user }} quiet onfail={sheetFailed} />
+      {:else if s.kind === 'admin-group'}<Lazy of={AdminGroupSheet} props={{ id: s.group }} quiet onfail={sheetFailed} />
       {:else}<AccountSheets kind={s.kind} />{/if}
     </svelte:boundary>
   {/key}
@@ -336,13 +350,13 @@
     inset: auto 0 0;
     z-index: 30;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(var(--tabs), minmax(0, 1fr));
     padding: 7px 8px calc(7px + var(--safe-b));
     background: var(--paper);
     border-top: 1px solid var(--line);
   }
   nav .brand,
-  nav .last {
+  nav .wide {
     display: none;
   }
   .tab {
@@ -396,6 +410,12 @@
       bottom 0.24s var(--out),
       background-color 0.3s;
   }
+  /* On the smallest phones the names would touch each other. */
+  @media (max-width: 379px) {
+    .tab {
+      font-size: 13px;
+    }
+  }
 
   @media (min-width: 900px) {
     .app {
@@ -421,7 +441,7 @@
       padding: 0 10px;
       margin-bottom: 20px;
     }
-    nav .last {
+    nav .wide {
       display: flex;
     }
     .tab {

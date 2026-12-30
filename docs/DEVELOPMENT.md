@@ -55,6 +55,10 @@ The server decides, not the page (`src/worker/state.ts`). Members of the same gr
 
 The app cuts a profile picture to 320 × 320 pixels before it is sent. The Worker takes only a small square JPEG, drops everything in the file that is not the picture (`src/worker/pictures.ts`) and keeps it in the database. Each picture has an id that cannot be guessed, and even with it only members of a common group get it. A new picture has a new id, so browsers may keep the old one without ever showing it by mistake.
 
+### Whoever runs the app
+
+`/admin` shows all accounts and groups and can change them (`src/worker/admin.ts`). It opens for the addresses in the secret `ADMIN_EMAILS`, once they are confirmed. Everyone else gets the same answer as for an address that does not exist, and the page itself is only loaded by those who may open it (`src/client/lib/lazy.svelte.ts`). The questions to the database in it cannot change anything, and hide passwords and keys. A quiet reading stays quiet there too.
+
 ## Working on it
 
 ```bash
@@ -85,6 +89,7 @@ node scripts/checks/seed.mjs           # five people in a group and one in her s
 | Script | What it checks |
 | --- | --- |
 | `api.mjs` | The server without a page: who may do what, limits, privacy, live messages |
+| `admin.mjs` | The area for whoever runs the app: that everything in it works, and that nobody else notices it |
 | `flows.mjs` | Two friends use the app with real clicks, from the first visit to deleting the accounts |
 | `steps.mjs` | The first steps on "Heute": each is answered on the spot, and every answer counts |
 | `tour.mjs [scene …]` | Pictures of every page in four sizes, light and dark. Finds content that is too wide, small tap targets, weak contrast and console errors. `DRAWN=150` does the same in the largest size of the settings |
@@ -95,7 +100,7 @@ node scripts/checks/seed.mjs           # five people in a group and one in her s
 
 Firefox and Safari's engine are worth a look before larger releases, because each of them draws a few things in its own way.
 
-Both local servers use the same database, so run the checks that write (`api`, `flows`, `offline`) one after the other.
+Both local servers use the same database, so run the checks that write (`api`, `admin`, `flows`, `offline`) one after the other.
 
 `offline.mjs` and `update.mjs` need the built app (`npm run build && npm run preview`, then `BASE=http://localhost:5191`). `CHECK_OUT` sets where pictures go.
 
@@ -103,7 +108,7 @@ Both local servers use the same database, so run the checks that write (`api`, `
 
 1. `npx wrangler login`, then set your `account_id`, domain (`routes`, `APP_URL`) and sender (`EMAIL_FROM`) in `wrangler.jsonc`. Leave `EMAIL_FROM` empty to go without e-mails.
 2. `npx wrangler d1 create beroea --jurisdiction=eu` and enter the `database_id`.
-3. `node scripts/vapid-keys.mjs` makes a key pair for notifications. The public half goes into `wrangler.jsonc`, the private one into `npx wrangler secret put VAPID_PRIVATE_KEY`.
+3. `node scripts/vapid-keys.mjs` makes a key pair for notifications. The public half goes into `wrangler.jsonc`, the private one into `npx wrangler secret put VAPID_PRIVATE_KEY`. Your own address goes into `npx wrangler secret put ADMIN_EMAILS`, if you want to use `/admin`.
 4. `npm run db:migrate:remote`, then `npm run deploy`.
 5. Replace `legal/` with your own imprint and privacy policy.
 

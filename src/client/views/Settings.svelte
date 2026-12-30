@@ -170,6 +170,7 @@
       <button class="set" onclick={download}><span>Fortschritt als Datei sichern</span></button>
       <button class="set" onclick={signOut}><span>Abmelden</span></button>
       <button class="set" onclick={() => openSheet({ kind: 'delete' })}><span>Konto löschen</span><ChevronRight /></button>
+      {#if me.admin}<a class="set" href="/admin"><span>Verwaltung<small>Alle Konten und Gruppen</small></span><ChevronRight /></a>{/if}
     </section>
 
     <section class="card">
