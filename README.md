@@ -1,0 +1,101 @@
+<p align="center">
+  <img src="public/icon.svg" width="96" height="96" alt="Beröa logo: a closed black Bible with a red page edge">
+</p>
+
+<h1 align="center">Beröa</h1>
+
+<p align="center">
+  <strong>The whole Bible in two years, read together with friends.</strong><br>
+  Free and open source, without ads. The app speaks German for now.
+</p>
+
+<p align="center">
+  <a href="https://beroea.app"><strong>Open beroea.app</strong></a> ·
+  <a href="https://beroea.app/plan/druck">The reading plan</a> ·
+  <a href="#getting-started">Getting started</a> ·
+  <a href="CHANGELOG.md">What's new</a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/today-desktop.webp" width="860" alt="The page for today on a computer: the reading Job 1 to 5 with a button to start, the list of the month, who of the group is reading right now, readings still open and the watchword of the day">
+</p>
+
+The plan covers 2027 and 2028. From the 1st to the 15th of every month there is one reading a day, about ten minutes long. The rest of the month is free: to catch up, or to read a book you pick yourself. Beröa shows what is next, opens the chapter in the Bible you like, and lets your group see when you are reading, so others can join in.
+
+The name comes from Acts 17:11. In Berea people "examined the Scriptures every day".
+
+<details>
+<summary><strong>Auf Deutsch</strong></summary>
+
+Beröa ist ein kostenloser Leseplan für die ganze Bibel in den Jahren 2027 und 2028. Vom 1. bis zum 15. jedes Monats gibt es eine Lesung am Tag, etwa zehn Minuten lang. Danach ist Zeit für eigenes Lesen oder für das, was liegen geblieben ist. Du siehst, wer aus deiner Gruppe gerade liest, und kannst mitlesen. Einfach [beroea.app](https://beroea.app) öffnen, ein Konto anlegen und deine Freunde mit einem Link einladen.
+
+</details>
+
+<p align="center">
+  <img src="docs/screenshots/today-phone.webp" width="208" alt="The page for today on a phone">
+  <img src="docs/screenshots/quiz-phone.webp" width="208" alt="A quiz question about Job 1 to 5 with the right answer and its explanation">
+  <img src="docs/screenshots/group-phone.webp" width="208" alt="The group in the dark theme: everyone's progress as a coloured page edge">
+  <img src="docs/screenshots/review-phone.webp" width="208" alt="Looking back in the dark theme: chapters read in each part of the Bible">
+</p>
+
+## What it does
+
+**Reading**
+
+- One reading for today, with a button that opens the chapter in ERF Bibleserver or YouVersion, in the translation you choose. Or read from paper and just tick it off.
+- What you missed is kept under "Noch offen" and moves along quietly when a new month begins.
+- From the 16th on you read what you like: pick a book of the Bible or write down any other book, and Beröa remembers the chapter.
+- The coloured strip at the top is the page edge of a Bible with all 1189 chapters. What you have read takes on your colour. Move over it and the pages spread apart.
+- An overview video by the BibleProject at the start of each book (in German).
+- The watchwords of the day ("Die Losungen") by the Herrnhuter Brüdergemeine.
+
+**Together**
+
+- Invite friends with a link. You see who is reading right now, also when they have put the phone away, and join with one tap.
+- A notification when somebody starts to read, if you want one. Also a daily reminder at a time you set.
+- "Still lesen" (read quietly) keeps a reading to yourself, and you can hide your progress altogether.
+
+**Afterwards**
+
+- Four questions about each of the 360 readings, written to be answerable only if you have read it attentively. Every answer comes with its verse.
+- A look back: which parts of the Bible you have been through, on which days you read, and a few numbers.
+
+**Everywhere**
+
+- Runs in the browser on phone, tablet and computer, can be put on the home screen like an app, and shows ticks on all your devices at once.
+- Works without a connection. What you tick offline is sent later.
+- Light and dark, your own colour, and animations that can be switched off.
+- The whole plan can be printed on two pages.
+
+## The plan
+
+[data/plan.txt](data/plan.txt) contains the 360 readings. The books follow the course of history, the New Testament and the Psalms are spread over both years, so that no month consists of one kind of text only. A script checks that every chapter of the Bible appears exactly once.
+
+## Getting started
+
+Beröa is one [Cloudflare Worker](https://workers.cloudflare.com) with a [Svelte](https://svelte.dev) app, a D1 database and a Durable Object for the live connection of each person. You need Node.js 22 or newer.
+
+```bash
+git clone https://github.com/DevEmperor/Beroea.git && cd Beroea
+npm install
+cp .dev.vars.example .dev.vars
+npm run db:migrate:local
+npm run dev
+```
+
+The app then runs on <http://localhost:5190>. E-mails are written to the log instead of being sent. How it is built, how to test it and how to run your own copy is described in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+## Contributing
+
+Mistakes in a quiz question, ideas and bug reports are welcome as an [issue](https://github.com/DevEmperor/Beroea/issues) or by e-mail to contact@devemperor.net.
+
+## Licence and credits
+
+The code is licensed under the [GNU AGPL v3](LICENSE).
+
+- Beröa contains no Bible text. It links to [ERF Bibleserver](https://www.bibleserver.com) and [YouVersion](https://www.bible.com).
+- "Die Losungen": © [Evangelische Brüder-Unität – Herrnhuter Brüdergemeine](https://www.herrnhuter.de), more at [losungen.de](https://www.losungen.de). The texts are fetched by the server and are not part of this repository.
+- Videos: [BibleProject](https://bibleproject.com/german/), on YouTube.
+- Typeface: [Mona Sans](https://github.com/github/mona-sans) (SIL Open Font License). Icons: [Lucide](https://lucide.dev) (ISC).
+
+Beröa is not affiliated with any of them.

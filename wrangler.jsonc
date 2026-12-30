@@ -1,0 +1,50 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "beroea",
+  // Cloudflare account "DevEmperor" (owns the beroea.app zone and the e-mail sending domain).
+  "account_id": "32dc0e62bce042c336a6a3b42d35c6ff",
+  "main": "./src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": [],
+  "assets": {
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/assets/*"]
+  },
+  // One channel per person: every device of that person listens to it.
+  "durable_objects": {
+    "bindings": [{ "name": "CHANNELS", "class_name": "Channel" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Channel"] }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "beroea",
+      // Account DevEmperor, created with `wrangler d1 create beroea --jurisdiction=eu`.
+      "database_id": "85ee2474-9a40-4dea-b9ee-2bf34c8f5a11",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "ratelimits": [
+    { "name": "AUTH_LIMIT", "namespace_id": "42001", "simple": { "limit": 10, "period": 60 } },
+    { "name": "API_LIMIT", "namespace_id": "42002", "simple": { "limit": 120, "period": 60 } },
+    { "name": "USER_LIMIT", "namespace_id": "42003", "simple": { "limit": 60, "period": 60 } }
+  ],
+  // Daily reminders: every quarter of an hour, for everyone whose time has just come.
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "routes": [{ "pattern": "beroea.app", "custom_domain": true }],
+  // Account e-mails (confirmation, password) via Cloudflare Email Service.
+  "send_email": [{ "name": "EMAIL" }],
+  "vars": {
+    // Durable Objects are created in this jurisdiction (EU data location). Empty = anywhere.
+    "DO_JURISDICTION": "eu",
+    // Sender for account e-mails. Empty = links are only written to the log.
+    "EMAIL_FROM": "Beröa <noreply@beroea.app>",
+    "SUPPORT_EMAIL": "contact@devemperor.net",
+    "APP_URL": "https://beroea.app",
+    // Public half of the Web Push key pair. The private half is the secret VAPID_PRIVATE_KEY.
+    "VAPID_PUBLIC_KEY": "BOlI31iZHmGNYtsnFQesAinXu5CARK7YOMEIyg_4MY8W3xU3T-HyDKW50rg1KNNHfTDE4VNzWipgnUOjSl2wRA0"
+  },
+  "observability": { "enabled": true },
+  "upload_source_maps": true
+}

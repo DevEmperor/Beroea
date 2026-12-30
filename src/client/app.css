@@ -1,0 +1,544 @@
+@font-face {
+  font-family: 'Mona Sans';
+  src: url('./fonts/mona-sans.woff2') format('woff2');
+  font-weight: 400 800;
+  font-stretch: 75% 100%;
+  font-display: swap;
+}
+/* The same measures as Mona Sans, so nothing jumps when the font arrives. */
+@font-face {
+  font-family: 'Mona Fallback';
+  src: local('Arial'), local('Roboto'), local('Liberation Sans');
+  size-adjust: 102%;
+  ascent-override: 95%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+
+:root {
+  color-scheme: light;
+  --ground: #eff0f2;
+  --paper: #ffffff;
+  --raise: #f5f6f8;
+  --ink: #16181c;
+  --soft: #59606a;
+  --field: #868d97;
+  --line: rgb(22 24 28 / 0.11);
+  --hush: rgb(22 24 28 / 0.07);
+  --page: #fbfbfa;
+  --cover: #23262b;
+  --good: #1c7547;
+  --shade: 0 1px 2px rgb(16 20 28 / 0.12);
+  --float: 0 10px 34px rgb(16 20 28 / 0.2), 0 2px 6px rgb(16 20 28 / 0.1);
+  --accent: #c4252d;
+  --on-accent: #fff;
+  --accent-text: #c4252d;
+  --accent-shape: #c4252d;
+  --accent-wash: color-mix(in oklab, var(--accent) 9%, var(--paper));
+
+  --out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --spring: cubic-bezier(0.2, 0.9, 0.25, 1.12);
+  --pop: cubic-bezier(0.3, 1.6, 0.5, 1);
+
+  --wide: 1100px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ground: #141619;
+  --paper: #1d2024;
+  --raise: #272b30;
+  --ink: #eceef1;
+  --soft: #a3abb6;
+  --field: #757e8a;
+  --line: rgb(236 238 241 / 0.12);
+  --hush: rgb(236 238 241 / 0.08);
+  --page: #33373d;
+  --cover: #a9b0ba;
+  --good: #6fce9f;
+  --shade: 0 1px 2px rgb(0 0 0 / 0.4);
+  --float: 0 10px 34px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(236 238 241 / 0.08);
+  --accent-wash: color-mix(in oklab, var(--accent) 17%, var(--paper));
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html {
+  background: var(--ground);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding: 90px 0 100px;
+}
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 17px/1.45 'Mona Sans', 'Mona Fallback', system-ui, sans-serif;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+blockquote,
+figure {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+b,
+strong {
+  font-weight: 650;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: start;
+  touch-action: manipulation;
+}
+a {
+  color: inherit;
+}
+:focus-visible {
+  outline: 2.5px solid var(--accent-text);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+:where(h1, h2)[tabindex='-1']:focus {
+  outline: 0;
+}
+svg.lucide {
+  width: 21px;
+  height: 21px;
+  stroke-width: 1.9;
+  flex: none;
+}
+::selection {
+  background: color-mix(in oklab, var(--accent) 26%, transparent);
+}
+
+/* Words and headings */
+h1,
+.ref {
+  font-stretch: 84%;
+}
+h1 {
+  font-size: clamp(36px, 9.5vw, 46px);
+  line-height: 1.06;
+  font-weight: 720;
+  text-wrap: balance;
+}
+h2 {
+  font-size: 19px;
+  line-height: 1.25;
+  font-weight: 650;
+}
+h3 {
+  font-size: 17px;
+  line-height: 1.3;
+  font-weight: 650;
+}
+.ref {
+  font-weight: 600;
+}
+.soft {
+  color: var(--soft);
+}
+.small {
+  font-size: 15px;
+}
+.nb {
+  white-space: nowrap;
+}
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: 15px;
+  font-weight: 620;
+  font-size: 17.5px;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  text-wrap: balance;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  transition:
+    transform 0.2s var(--out),
+    background-color 0.2s,
+    border-color 0.2s,
+    opacity 0.2s;
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn[disabled] {
+  opacity: 0.55;
+  cursor: default;
+  transform: none;
+}
+.btn.main {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+.btn.tight {
+  min-height: 44px;
+  font-size: 16px;
+  padding: 0 16px;
+  border-radius: 12px;
+}
+.btn.wide {
+  width: 100%;
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  text-decoration: underline;
+  text-decoration-color: var(--field);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 0.2s;
+}
+.icon {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  flex: none;
+  color: var(--soft);
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+@media (hover: hover) {
+  .btn:hover {
+    border-color: var(--field);
+  }
+  .btn.main:hover {
+    background: color-mix(in oklab, var(--accent) 88%, black);
+    border-color: transparent;
+  }
+  .link:hover {
+    text-decoration-color: currentColor;
+  }
+  .icon:hover {
+    background: var(--hush);
+    color: var(--ink);
+  }
+}
+@media (max-width: 359px) {
+  .btn {
+    padding-inline: 14px;
+    gap: 7px;
+  }
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* A sheet of paper that holds one thing */
+.card {
+  background: var(--paper);
+  border-radius: 20px;
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+.card > header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px 14px;
+  padding: 17px 18px 9px;
+}
+.card > header > :last-child:not(:first-child) {
+  margin-inline-start: auto;
+  color: var(--soft);
+  text-align: end;
+}
+.card .pad {
+  padding: 0 18px 17px;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 18px;
+}
+.head > .end {
+  margin-inline-start: auto;
+}
+
+/* One line of settings: words on the left, the control on the right */
+.set {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 60px;
+  padding: 9px 18px;
+  border-top: 1px solid var(--line);
+  text-decoration: none;
+}
+header + .set,
+.set:first-child {
+  border-top: 0;
+}
+.set > :first-child {
+  flex: 1;
+}
+.set small,
+.hint {
+  display: block;
+  color: var(--soft);
+  font-size: 15px;
+  line-height: 1.38;
+}
+label.set,
+button.set,
+a.set {
+  cursor: pointer;
+}
+button.set svg:last-child,
+a.set svg:last-child {
+  color: var(--soft);
+}
+
+/* Fields */
+.field {
+  display: block;
+  margin-bottom: 15px;
+}
+.field > span {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+/* The page has its own button for that. */
+::-webkit-search-cancel-button {
+  display: none;
+}
+input:where([type='text'], [type='email'], [type='password'], [type='time'], [type='search'], [type='number']),
+select {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 14px;
+  border-radius: 13px;
+  border: 1px solid var(--field);
+  background: var(--paper);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+:root[data-theme='dark'] :where(input:not([type='checkbox'], [type='range']), select) {
+  background: var(--raise);
+}
+input:where([type='text'], [type='email'], [type='password'], [type='time'], [type='search'], [type='number']):focus-visible,
+select:focus-visible {
+  outline: 0;
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent);
+  border-radius: 13px;
+}
+/* A long explanation next to a wide field: the field moves below on a narrow screen. */
+.set:has(select) {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.set:has(select) > :first-child {
+  flex: 1 1 var(--words, 118px);
+}
+.set :where(input[type='time'], select) {
+  width: auto;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 11px;
+  border-radius: 11px;
+}
+.wrong {
+  color: var(--accent-text);
+  font-weight: 550;
+  margin: 2px 0 14px;
+}
+.wrong:empty {
+  display: none;
+}
+
+/* Choices with a line of explanation */
+.opts {
+  display: grid;
+  gap: 8px;
+}
+.opts > * {
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 16px;
+  border: 1.5px solid var(--line);
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  line-height: 1.32;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s,
+    opacity 0.3s,
+    transform 0.2s var(--out);
+}
+.opts > button:not([disabled]):active {
+  transform: scale(0.985);
+}
+.opts > [aria-pressed='true'],
+.opts > [aria-checked='true'] {
+  border-color: var(--accent-text);
+  background: var(--accent-wash);
+}
+.opts small {
+  display: block;
+  color: var(--soft);
+  font-size: 15px;
+}
+@media (hover: hover) {
+  .opts > button:not([disabled], [aria-checked='true']):hover {
+    border-color: var(--field);
+  }
+}
+
+/* Chapters to open */
+.chaps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chaps a {
+  min-width: 52px;
+  height: 48px;
+  padding: 0 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  border: 1px solid var(--field);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 19px;
+  background: var(--paper);
+  transition:
+    border-color 0.2s,
+    background-color 0.25s,
+    color 0.2s,
+    transform 0.2s var(--out);
+}
+.chaps a:active {
+  transform: scale(0.95);
+}
+.chaps a.seen {
+  background: var(--accent-wash);
+  border-color: var(--accent-text);
+  color: var(--accent-text);
+}
+
+/* Loading: the shapes of what is coming, with a gleam that wipes them away */
+.ghost {
+  border-radius: 10px;
+  background: linear-gradient(100deg, var(--hush) 40%, var(--line) 50%, var(--hush) 60%) 100% 0 / 280% 100%;
+  animation: gleam 1.4s linear infinite;
+}
+@keyframes gleam {
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* Two columns on a large screen */
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 1000px) {
+  .cols {
+    grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+}
+
+/* A line of a list grows into the sheet that opens from it. */
+:root[data-change='sheet'] dialog[open] {
+  view-transition-name: sheet;
+  transition: none;
+}
+:root[data-change='sheet'] dialog[open]::backdrop {
+  transition: none;
+}
+:root[data-change='sheet']::view-transition-group(*) {
+  animation-duration: 0.34s;
+  animation-timing-function: var(--out);
+}
+:root[data-change='sheet']::view-transition-new(sheet) {
+  animation: sheet-in 0.34s var(--out) both;
+}
+:root[data-change='sheet']::view-transition-old(title),
+:root[data-change='sheet']::view-transition-new(title) {
+  height: 100%;
+  width: auto;
+  overflow: visible;
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(min(60%, 380px));
+    opacity: 0;
+  }
+}
+
+/* Animations switched off (settings, or by the system): things change in place, colours still blend. */
+:root[data-motion='off'] *,
+:root[data-motion='off'] *::before,
+:root[data-motion='off'] *::after,
+:root[data-motion='off'] *::backdrop {
+  animation: none !important;
+  transition-property: background-color, border-color, color, opacity !important;
+  scroll-behavior: auto !important;
+}
+
+@media print {
+  :root {
+    --ground: #fff;
+  }
+}

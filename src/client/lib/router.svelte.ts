@@ -1,0 +1,111 @@
+// Tiny history router: the path, the hash (tokens in e-mail links) and the sheet that lies over the page.
+// A sheet has its own entry in the history, so "back" on a phone closes it instead of leaving the page.
+
+export type Sheet =
+  | { kind: 'day'; day: number }
+  | { kind: 'own' }
+  | { kind: 'invite'; group: string }
+  | { kind: 'new-group' }
+  | { kind: 'group'; group: string }
+  | { kind: 'member'; group: string; user: string }
+  | { kind: 'install' }
+  | { kind: 'email' }
+  | { kind: 'password' }
+  | { kind: 'delete' };
+
+export const route = $state<{ path: string; hash: string; search: URLSearchParams; sheet: Sheet | null }>({
+  path: location.pathname,
+  hash: location.hash.slice(1),
+  search: new URLSearchParams(location.search),
+  sheet: null,
+});
+
+// A reloaded page starts without its sheet.
+if (history.state?.sheet) history.replaceState({ ...history.state, sheet: null }, '');
+
+function read() {
+  route.path = location.pathname;
+  route.hash = location.hash.slice(1);
+  route.search = new URLSearchParams(location.search);
+  route.sheet = history.state?.sheet ?? null;
+}
+
+/** How the change of a page is shown (set by lib/motion). */
+let transition: (from: string, to: string, change: () => void) => void = (_f, _t, change) => change();
+export const onNavigate = (t: typeof transition) => (transition = t);
+
+const scrolls = new Map<string, number>();
+
+export function navigate(to: string, opts: { replace?: boolean } = {}) {
+  if (to === location.pathname + location.search + location.hash && !route.sheet) {
+    scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  const from = location.pathname;
+  scrolls.set(from, scrollY);
+  // A page opened from a sheet takes the sheet's place in the history.
+  if (opts.replace || route.sheet) history.replaceState({ internal: true }, '', to);
+  else history.pushState({ internal: true }, '', to);
+  transition(from, location.pathname, () => {
+    read();
+    if (!opts.replace) scrollTo(0, 0);
+  });
+}
+
+/** Go back within the app, or to `fallback` when the page was opened directly. */
+export function back(fallback = '/') {
+  if (history.state?.internal) history.back();
+  else navigate(fallback, { replace: true });
+}
+
+export function openSheet(sheet: Sheet) {
+  const state = { ...history.state, internal: true, sheet: $state.snapshot(sheet) };
+  // From one sheet to the next: the new one replaces the old one.
+  if (route.sheet) history.replaceState(state, '');
+  else history.pushState(state, '');
+  route.sheet = sheet;
+}
+
+export function closeSheet() {
+  if (!route.sheet) return;
+  if (history.state?.sheet) history.back();
+  else route.sheet = null;
+}
+
+addEventListener('popstate', () => {
+  const from = route.path;
+  if (from === location.pathname) return read();
+  transition(from, location.pathname, () => {
+    read();
+    scrollTo(0, scrolls.get(location.pathname) ?? 0);
+  });
+});
+
+// Internal links: <a href="/…"> navigates without reloading.
+document.addEventListener('click', (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = (e.target as Element | null)?.closest?.('a');
+  if (!a || a.target || a.hasAttribute('download')) return;
+  const href = a.getAttribute('href');
+  if (!href || !href.startsWith('/') || href.startsWith('//') || href.startsWith('/api/')) return;
+  e.preventDefault();
+  navigate(href);
+});
+
+/** Matches "/quiz/:day" against the current path. */
+export function match(pattern: string, path = route.path): Record<string, string> | null {
+  const p = pattern.split('/').filter(Boolean);
+  const s = path.split('/').filter(Boolean);
+  if (p.length !== s.length) return null;
+  const out: Record<string, string> = {};
+  for (let i = 0; i < p.length; i++) {
+    if (p[i].startsWith(':')) {
+      try {
+        out[p[i].slice(1)] = decodeURIComponent(s[i]);
+      } catch {
+        return null;
+      }
+    } else if (p[i] !== s[i]) return null;
+  }
+  return out;
+}

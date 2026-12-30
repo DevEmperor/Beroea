@@ -1,0 +1,9 @@
+# Copy to .dev.vars for local development.
+# A key pair for Web Push, made with: node scripts/vapid-keys.mjs
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
+APP_URL=http://localhost:5190
+# Empty: links from e-mails are written to the log instead of being sent.
+EMAIL_FROM=
+# The local server knows no jurisdictions.
+DO_JURISDICTION=

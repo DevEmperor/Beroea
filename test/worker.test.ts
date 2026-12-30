@@ -1,0 +1,129 @@
+import { deflateRawSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { BOOKS, CHAPTERS, DAYS, MONTHS, planAt, readingSpan } from '../src/shared/plan.ts';
+import { packDays, unpackDays } from '../src/shared/types.ts';
+import { cleanPrefs } from '../src/worker/state.ts';
+import { b64url, hashPassword, localTime, randomId, str, unb64url, verifyPassword } from '../src/worker/util.ts';
+import { parseWatchwords, unzipXml } from '../src/worker/watchword.ts';
+import { allowedEndpoint, encrypt, vapidHeader } from '../src/worker/webpush.ts';
+
+describe('plan', () => {
+  it('covers every chapter exactly once in 24 months of 15 readings', () => {
+    expect(MONTHS).toHaveLength(24);
+    expect(DAYS).toHaveLength(360);
+    expect(CHAPTERS).toHaveLength(1189);
+    expect(CHAPTERS.every((c) => c.day >= 0)).toBe(true);
+    expect(DAYS.reduce((n, d) => n + d.chapters.length, 0)).toBe(1189);
+    expect(BOOKS).toHaveLength(66);
+    expect(CHAPTERS.at(-1)!.to).toBeCloseTo(1);
+  });
+  it('knows where a date stands', () => {
+    expect(planAt(2026, 12, 31)).toMatchObject({ month: -1, day: null, due: 0 });
+    expect(planAt(2027, 1, 1).day).toMatchObject({ id: 0, title: '1. Mose 1–4' });
+    expect(planAt(2027, 1, 20)).toMatchObject({ month: 0, day: null, due: 15 });
+    expect(planAt(2028, 12, 15).day!.id).toBe(359);
+    expect(planAt(2029, 1, 1)).toMatchObject({ day: null, due: 360 });
+  });
+  it('keeps someone as reading for 15 to 60 minutes', () => {
+    expect([1, 10, 17, 50].map(readingSpan)).toEqual([15, 20, 34, 60]);
+  });
+});
+
+describe('days as bits', () => {
+  it('survives the round trip', () => {
+    const days = [0, 7, 8, 100, 359];
+    expect([...unpackDays(packDays(days))].sort((a, b) => a - b)).toEqual(days);
+    expect(unpackDays('').size).toBe(0);
+    expect(unpackDays(packDays([-1, 360, 999])).size).toBe(0);
+  });
+});
+
+describe('settings', () => {
+  it('drops everything unknown or out of range', () => {
+    const p = cleanPrefs({ tool: 'x' as never, bibleserver: '"><script>', youversion: '73', startMonth: 99, hints: ['push', 'push', 'A<b>'], evil: 1 } as never);
+    expect(p).toMatchObject({ tool: 'bibleserver', bibleserver: 'LUT', youversion: '73', startMonth: 0, hints: ['push'] });
+    expect('evil' in p).toBe(false);
+  });
+});
+
+describe('util', () => {
+  it('hashes and checks passwords', async () => {
+    const h = await hashPassword('ein langes Passwort');
+    expect(await verifyPassword('ein langes Passwort', h)).toBe(true);
+    expect(await verifyPassword('ein anderes Passwort', h)).toBe(false);
+    expect(await verifyPassword('x', 'broken')).toBe(false);
+  });
+  it('cleans texts', () => {
+    expect(str('  Ju\u0000lia\u202e ', 'name')).toBe('Julia');
+    expect(() => str('   ', 'name')).toThrow();
+    expect(randomId(22)).toMatch(/^[A-Za-z0-9]{22}$/);
+  });
+  it('tells the local time', () => {
+    const t = Date.UTC(2027, 5, 30, 22, 5);
+    expect(localTime(t, 'Europe/Berlin')).toEqual({ date: '2027-07-01', time: '00:05', y: 2027, m: 7, d: 1 });
+    expect(localTime(t, 'Not/AZone').time).toBe('00:05');
+  });
+});
+
+describe('web push', () => {
+  // The example of RFC 8291, appendix A.
+  it('encrypts as in the standard', async () => {
+    const pub = 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8';
+    const raw = unb64url(pub);
+    const jwk = { kty: 'EC', crv: 'P-256', x: b64url(raw.slice(1, 33)), y: b64url(raw.slice(33)), d: 'yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw' };
+    const algo = { name: 'ECDH', namedCurve: 'P-256' };
+    const { d: _, ...pubJwk } = jwk;
+    const keys = { privateKey: await crypto.subtle.importKey('jwk', jwk, algo, true, ['deriveBits']), publicKey: await crypto.subtle.importKey('jwk', pubJwk, algo, true, []) };
+    const body = await encrypt(
+      { endpoint: '', p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' },
+      'When I grow up, I want to be a watermelon',
+      { keys, salt: unb64url('DGv6ra1nlYgDCS1FRnbzlw') },
+    );
+    expect(b64url(body)).toBe(
+      'DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN',
+    );
+  });
+  it('signs a token the push service can check', async () => {
+    const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
+    const pub = b64url(new Uint8Array((await crypto.subtle.exportKey('raw', pair.publicKey)) as ArrayBuffer));
+    const { d } = (await crypto.subtle.exportKey('jwk', pair.privateKey)) as JsonWebKey;
+    const header = await vapidHeader('https://fcm.googleapis.com/fcm/send/abc', pub, d!, 'mailto:a@b.de');
+    const [, h, p, s] = /t=([^.]+)\.([^.]+)\.([^,]+), k=/.exec(header)!;
+    expect(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pair.publicKey, unb64url(s), new TextEncoder().encode(`${h}.${p}`))).toBe(true);
+    expect(JSON.parse(atob(p.replace(/-/g, '+').replace(/_/g, '/')))).toMatchObject({ aud: 'https://fcm.googleapis.com', sub: 'mailto:a@b.de' });
+  });
+  it('only calls push services of browsers', () => {
+    expect(allowedEndpoint('https://fcm.googleapis.com/fcm/send/x')).toBe(true);
+    expect(allowedEndpoint('https://web.push.apple.com/x')).toBe(true);
+    expect(allowedEndpoint('https://updates.push.services.mozilla.com/wpush/v2/x')).toBe(true);
+    for (const bad of ['http://fcm.googleapis.com/x', 'https://evil.de/fcm.googleapis.com', 'https://fcm.googleapis.com.evil.de/', 'https://fcm.googleapis.com:8443/', 'https://127.0.0.1/', 'https://a@web.push.apple.com/', 'nonsense'])
+      expect(allowedEndpoint(bad), bad).toBe(false);
+  });
+});
+
+describe('watchwords', () => {
+  const xml = `<FreeXml><Losungen><Datum>2027-01-01T00:00:00</Datum><Sonntag /><Losungstext>/Der HERR sprach:/ Sieh &amp; h#ö#re.</Losungstext><Losungsvers>1. Mose 1,1</Losungsvers><Lehrtext>Amen.</Lehrtext><Lehrtextvers>Matthäus 1,1</Lehrtextvers></Losungen></FreeXml>`;
+  it('reads the file of the Brüder-Unität', () => {
+    expect(parseWatchwords(xml)).toEqual({ '2027-01-01': ['Der HERR sprach: Sieh & höre.', '1. Mose 1,1', 'Amen.', 'Matthäus 1,1'] });
+  });
+  it('unpacks it', async () => {
+    const name = new TextEncoder().encode('Losungen 2027.xml');
+    const data = deflateRawSync(new TextEncoder().encode(xml));
+    const local = new Uint8Array(30 + name.length + data.length);
+    local.set(name, 30);
+    local.set(data, 30 + name.length);
+    new DataView(local.buffer).setUint16(26, name.length, true);
+    const central = new Uint8Array(46 + name.length);
+    const c = new DataView(central.buffer);
+    c.setUint16(10, 8, true);
+    c.setUint32(20, data.length, true);
+    c.setUint16(28, name.length, true);
+    central.set(name, 46);
+    const end = new Uint8Array(22);
+    const e = new DataView(end.buffer);
+    e.setUint32(0, 0x06054b50, true);
+    e.setUint16(10, 1, true);
+    e.setUint32(16, local.length, true);
+    expect(await unzipXml(new Uint8Array([...local, ...central, ...end]))).toBe(xml);
+  });
+});

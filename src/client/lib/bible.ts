@@ -1,0 +1,74 @@
+import videosJson from '../../../data/videos.json';
+import { BOOKS, CHAPTERS, type PlanDay } from '../../shared/plan.ts';
+import type { Prefs } from '../../shared/types.ts';
+
+export const TOOLS: Record<Prefs['tool'], { name: string; hint: string }> = {
+  bibleserver: { name: 'ERF Bibleserver', hint: 'Öffnet das Kapitel auf bibleserver.com' },
+  youversion: { name: 'YouVersion', hint: 'Öffnet die Bibel-App, wenn sie installiert ist' },
+  own: { name: 'Eigene Bibel', hint: 'Du liest auf Papier und hakst hier ab' },
+};
+
+export const BIBLESERVER: Record<string, string> = {
+  LUT: 'Luther 2017',
+  ELB: 'Elberfelder',
+  EU: 'Einheitsübersetzung',
+  HFA: 'Hoffnung für alle',
+  NGÜ: 'Neue Genfer',
+  SLT: 'Schlachter 2000',
+  ZB: 'Zürcher',
+  NLB: 'Neues Leben',
+  GNB: 'Gute Nachricht',
+  NeÜ: 'Neue evangelistische',
+};
+export const YOUVERSION: Record<string, [abbr: string, name: string]> = {
+  73: ['HFA', 'Hoffnung für alle'],
+  157: ['SCH2000', 'Schlachter 2000'],
+  58: ['ELB71', 'Elberfelder 1971'],
+  108: ['NGU2011', 'Neue Genfer'],
+  877: ['NBH', 'bibel.heute'],
+  51: ['DELUT', 'Luther 1912'],
+};
+
+/**
+ * The Neue Genfer Übersetzung is still being made. Books it lacks open in another Bible instead of an
+ * error page (bibleserver.com checked on 30 December 2026: Job, Ecclesiastes, Song of Songs and the
+ * prophets are missing. In YouVersion there are the New Testament and the Psalms).
+ */
+const lacks = {
+  NGÜ: (book: number) => book === 17 || (book >= 20 && book < 39),
+  108: (book: number) => book < 39 && book !== 18,
+};
+export const isPartial = (prefs: Prefs) => (prefs.tool === 'bibleserver' && prefs.bibleserver === 'NGÜ') || (prefs.tool === 'youversion' && prefs.youversion === '108');
+
+/** Address of a chapter in the chosen Bible, or null for a Bible on paper. */
+export function chapterUrl(prefs: Prefs, chapter: number): string | null {
+  const c = CHAPTERS[chapter];
+  const b = BOOKS[c.book];
+  if (prefs.tool === 'bibleserver') {
+    const t = !BIBLESERVER[prefs.bibleserver] || (prefs.bibleserver === 'NGÜ' && lacks.NGÜ(c.book)) ? 'LUT' : prefs.bibleserver;
+    return `https://www.bibleserver.com/${encodeURIComponent(t)}/${encodeURIComponent(b.name.replace(' ', ''))}${c.chapter}`;
+  }
+  if (prefs.tool === 'youversion') {
+    const v = !YOUVERSION[prefs.youversion] || (prefs.youversion === '108' && lacks[108](c.book)) ? '73' : prefs.youversion;
+    return `https://www.bible.com/de/bible/${v}/${b.code}.${c.chapter}.${YOUVERSION[v][0]}`;
+  }
+  return null;
+}
+
+/** "Luther 2017 im Bibleserver" */
+export function readsWith(prefs: Prefs): string {
+  if (prefs.tool === 'own') return 'in deiner eigenen Bibel';
+  const name = prefs.tool === 'youversion' ? YOUVERSION[prefs.youversion]?.[1] : BIBLESERVER[prefs.bibleserver];
+  const where = prefs.tool === 'youversion' ? 'in YouVersion' : 'im Bibleserver';
+  return name ? `${name} ${where}` : where;
+}
+
+const VIDEOS = videosJson as [book: string, upTo: number, id: string, start: number, label: string][];
+
+/** The overview by the BibleProject that covers the beginning of this reading. */
+export function videoFor(day: PlanDay): { url: string; about: string } | null {
+  const { book, from } = day.parts[0];
+  const v = VIDEOS.find((x) => x[0] === BOOKS[book].name && from <= x[1]);
+  if (!v) return null;
+  return { url: `https://www.youtube.com/watch?v=${v[2]}${v[3] ? `&t=${v[3]}s` : ''}`, about: BOOKS[book].name + (v[4] ? ` ${v[4]}` : '') };
+}

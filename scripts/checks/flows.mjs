@@ -1,0 +1,227 @@
+// Uses the app like two friends would, with real clicks: create an account, found a group, accept the
+// invitation, read together, quiz, settings, sheets and the back button. Creates two accounts of its own
+// and deletes them at the end. Local server only.
+//   node scripts/checks/flows.mjs
+import { browser, client, LOCAL, PASSWORD, report, sleep } from './cdp.mjs';
+
+if (!LOCAL) throw new Error('Only for the local server');
+const { check, note, done } = report();
+const run = Date.now().toString(36);
+const NOW = '2027-02-09T06:40';
+
+const [a, b] = await Promise.all([browser('flow-a', { now: NOW }), browser('flow-b', { now: NOW })]);
+for (const x of [a, b]) await x.size(390, 844);
+/** Waits until the page shows a text (or no longer shows it) and says how long that took. */
+async function until(page, text, { gone = false, ms = 4000 } = {}) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if ((await page.text()).includes(text) !== gone) return Date.now() - t0 || 1;
+    await sleep(40);
+  }
+  return 0;
+}
+const sees = async (name, page, text, opts) => {
+  const ms = await until(page, text, opts);
+  check(name, ms > 0, ms ? `${ms} ms` : `"${text}" ${opts?.gone ? 'still there' : 'missing'}: ${(await page.text()).replace(/\s+/g, ' ').slice(0, 240)}`);
+  return ms;
+};
+const sheet = (page) => page.evaluate(`!!document.querySelector('dialog[open]')`);
+const step = async (name, fn) => {
+  try {
+    await fn();
+  } catch (e) {
+    check(name, false, e.message.split('\n')[0]);
+  }
+};
+const register = async (page, name) => {
+  await page.type('input[autocomplete=given-name]', name);
+  await page.type('input[type=email]', `${name.toLowerCase()}-${run}@example.com`);
+  await page.type('#pw', PASSWORD);
+  await page.click('.agree input');
+  await page.click('button.main', 'Konto anlegen');
+};
+// Links into the Bible open a new tab. Here they only count, nothing is fetched from outside.
+const catchLinks = (page) => page.evaluate(`window.opened = []; addEventListener('click', (e) => { const l = e.target.closest?.('a[target=_blank]'); if (l) { e.preventDefault(); opened.push(l.href); } })`);
+
+let link = '';
+await step('account', async () => {
+  await a.go('/');
+  await a.click('.opts button', 'Eine Leiter');
+  await sees('start page: the question can be answered', a, 'Oben steht der HERR');
+  await a.click('a.btn', 'Konto anlegen');
+  await sees('registration opens', a, 'So sieht dich deine Gruppe');
+  await a.click('button.main', 'Konto anlegen');
+  check('an empty form is not sent', (await a.evaluate('location.pathname')) === '/registrieren');
+  await register(a, 'Anna');
+  await sees('new account lands on "Heute"', a, 'Hiob 1–5');
+  await sees('first steps are offered', a, 'Zum Einstieg');
+});
+await step('group', async () => {
+  await a.click('nav a', 'Gruppe');
+  await a.click('button', 'Gruppe anlegen');
+  await a.type('dialog input', 'Probe ' + run);
+  await a.click('dialog button.main', 'Gruppe anlegen');
+  await sees('the invitation opens after founding a group', a, 'Freunde einladen');
+  link = await a.evaluate(`document.querySelector('dialog input[readonly]')?.value ?? ''`);
+  check('invitation link', /\/einladung\/[\w-]{16,}$/.test(link), link);
+  await b.go(new URL(link).pathname);
+  await sees('invitation names group and person', b, 'Lies mit in Probe ' + run);
+  await b.click('a.main', 'Konto anlegen und beitreten');
+  await sees('registration knows the group', b, 'Danach bist du in der Gruppe');
+  await register(b, 'Ben');
+  await sees('the newcomer lands on "Heute"', b, 'Hiob 1–5');
+  await b.click('nav a', 'Gruppe');
+  await sees('the newcomer sees the friend', b, 'Anna');
+  await b.click('nav a', 'Heute');
+  await a.key('Escape', 'Escape', 27);
+  check('closing the invitation leaves the group open', (await a.evaluate('location.pathname')) === '/gruppe');
+  await sees('the founder sees the newcomer without reloading', a, 'Ben');
+});
+await step('reading', async () => {
+  await a.click('nav a', 'Heute');
+  await Promise.all([catchLinks(a), catchLinks(b)]);
+  await a.click('.acts a.main', 'Jetzt lesen');
+  check('the chapter opens in the Bible', /^https:\/\/www\.bibleserver\.com\/LUT\/Hiob1$/.test(await a.evaluate('opened[0]')), await a.evaluate('opened[0]'));
+  await sees('"Jetzt lesen" shows the reading', a, 'Du hast gerade angefangen');
+  await sees('the friend sees it live', b, 'Anna liest gerade');
+  await b.click('button', 'Mitlesen');
+  check('"Mitlesen" opens the reading', await sheet(b));
+  await b.click('dialog a.main', 'Jetzt lesen');
+  await sleep(300);
+  await sees('both read', b, 'Du hast gerade angefangen');
+  check('the sheet is closed again', !(await sheet(b)));
+  await sees('and see each other', a, 'Ben');
+  await a.click('.acts button.main', 'Fertig gelesen');
+  await sees('done for today', a, 'Für heute fertig');
+  await sees('undo is offered', a, 'Rückgängig');
+  await sees('the friend sees that too', b, 'Anna hat heute schon gelesen');
+  await a.click('.toast button', 'Rückgängig');
+  await sees('undo brings the reading back', a, 'Etwa 10 Minuten');
+  await a.click('.acts button', 'Gelesen');
+  await sees('marked as read directly', a, 'Für heute fertig');
+  await b.click('.acts button', 'Abbrechen');
+  await sees('cancelling ends the reading', b, 'Jetzt lesen');
+});
+// From here on the two do not need each other: side by side.
+await Promise.all([
+  (async () => {
+    await step('quiz', async () => {
+      await a.click('.acts a.main', 'Vier Fragen dazu');
+      await sleep(500);
+      let n = 0;
+      for (; n < 4; n++) {
+        const order = await a.evaluate(`!!document.querySelector('.opts .n')`);
+        if (order) {
+          for (let i = 0; i < 4; i++) await a.evaluate(`document.querySelectorAll('.opts button')[${i}].click()`);
+          await sleep(80);
+          await a.click('button.main', 'Reihenfolge prüfen');
+        } else await a.click('.opts button');
+        const t = await a.text();
+        if (!/Richtig\.|Leider nicht\./.test(t)) break;
+        const next = await a.evaluate(`(() => { const r = document.querySelector('.next').getBoundingClientRect(); return r.bottom <= innerHeight && r.top >= 0; })()`);
+        check(`question ${n + 1}: explanation, and the button to go on is on the screen`, next);
+        await a.click('.next', undefined, { wait: 550 });
+      }
+      check('four questions answered', n === 4, String(n));
+      await sees('result with the places in the Bible', a, 'Noch einmal');
+      await a.click('button.main', 'Fertig');
+      await sees('result on the page of today', a, 'Im Quiz');
+    });
+    await step('own book', async () => {
+      await a.evaluate(`localStorage.setItem('beroea.now', '2027-02-20T07:00')`);
+      await a.pretend('2027-02-20T07:00');
+      await a.go('/');
+      await sees('free time from the 16th', a, 'Offenes');
+      await a.click('button', 'Etwas aussuchen');
+      await a.type('dialog input', 'gala');
+      await a.click('dialog button', 'Galater');
+      await sleep(400);
+      if (await sheet(a)) await a.key('Escape', 'Escape', 27);
+      await sees('the chosen book is offered', a, 'Galater 1');
+      await a.click('.acts button', 'Gelesen');
+      await sees('the next chapter follows', a, 'Galater 2');
+    });
+  })(),
+  (async () => {
+    await step('list', async () => {
+      const boxes = `[...document.querySelectorAll('.list [role=checkbox], .list input[type=checkbox], .list .tick')].filter((e) => e.checkVisibility()).length`;
+      note('tick boxes in the month: ' + (await b.evaluate(boxes)));
+      await b.click('.list .slot:not(.shut) .tick');
+      await sleep(600);
+      const before = await b.evaluate(`document.querySelector('.card header .nb')?.textContent.trim()`);
+      await b.go('/');
+      const after = await b.evaluate(`document.querySelector('.card header .nb')?.textContent.trim()`);
+      check('a tick is still there after reloading', before === after && /^[1-9]/.test(after ?? ''), `${before} / ${after}`);
+      await b.click('.row', 'Hiob 6');
+      check('a reading opens as a sheet', await sheet(b));
+      await b.evaluate('history.back()');
+      await sleep(500);
+      check('"back" closes the sheet and stays on the page', !(await sheet(b)) && (await b.evaluate('location.pathname')) === '/');
+      await b.click('.row', 'Hiob 6');
+      await b.key('Escape', 'Escape', 27);
+      await sleep(300);
+      check('Escape closes the sheet', !(await sheet(b)));
+    });
+    await step('plan', async () => {
+      await b.click('nav a', 'Plan');
+      await b.click('button.title', 'März');
+      await sees('a month opens', b, '2. Mose 1');
+      await b.click('[aria-label="Eine Stelle suchen"]');
+      await b.type('input[type=search]', 'Römer 8');
+      await sees('search finds a chapter', b, 'Eine Lesung');
+      await b.type('input[type=search]', 'Quatsch');
+      await sees('search without a hit explains itself', b, 'Dazu gibt es keine Lesung');
+    });
+  })(),
+]);
+await step('settings', async () => {
+  await b.click('nav a', 'Heute');
+  await a.click('.me');
+  await a.click('.set', 'Animationen');
+  check('animations can be switched off', (await a.evaluate('document.documentElement.dataset.motion')) === 'off');
+  const moving = await a.evaluate(`document.getAnimations().length`);
+  await a.click('[role=radio]', 'Dunkel');
+  check('dark appearance', (await a.evaluate('document.documentElement.dataset.theme')) === 'dark', `${moving} animations running`);
+  await a.click('nav a', 'Rückblick');
+  const still = await a.evaluate(`document.getAnimations().filter((x) => x.playState === 'running').length`);
+  check('nothing moves on a page change without animations', still === 0, String(still));
+  await a.click('.me');
+  await a.click('.set', 'Animationen');
+  await a.click('.set', 'Still lesen');
+  await sleep(500);
+  await a.type('input[autocomplete=given-name]', 'Anna-Lena');
+  await a.evaluate('document.activeElement.blur()');
+  await sees('the friend sees the new name', b, 'Anna-Lena');
+  await a.evaluate(`document.querySelectorAll('.opts button')[2].click()`);
+  await sleep(300);
+  await a.click('nav a', 'Heute');
+  check('with a printed Bible there is no link', !(await a.evaluate(`!!document.querySelector('.acts a[target=_blank]')`)));
+});
+await step('leaving', async () => {
+  await b.click('nav a', 'Gruppe');
+  await b.click('[aria-label="Gruppe verwalten"]');
+  await b.click('.hold', 'Gruppe verlassen');
+  await sees('a short press only explains', b, 'Halte die Taste gedrückt');
+  await b.click('.hold', 'Gruppe verlassen', { hold: 1300, wait: 700 });
+  await sees('holding leaves the group', b, 'Du bist nicht mehr in Probe');
+});
+await step('account deletion', async () => {
+  const remove = async (p, name) => {
+    await p.go('/einstellungen');
+    await p.click('.set', 'Konto löschen');
+    await p.type('dialog input[type=password]', 'wrong-password');
+    await p.click('dialog .hold', undefined, { hold: 1300, wait: 900 });
+    await sees(`${name}: a wrong password deletes nothing`, p, 'Passwort stimmt nicht');
+    await p.type('dialog input[type=password]', PASSWORD);
+    await p.click('dialog .hold', undefined, { hold: 1300, wait: 900 });
+    await sees(`${name}: account deleted`, p, 'Die ganze Bibel in zwei');
+  };
+  await Promise.all([remove(a, 'Anna-Lena'), remove(b, 'Ben')]);
+  const gone = await client().call('POST', 'auth/login', { email: `anna-${run}@example.com`, password: PASSWORD });
+  check('signing in is no longer possible', gone.status >= 400, String(gone.status));
+});
+const odd = [...a.errors, ...b.errors].filter((e) => !/status of 40[0-9]/.test(e));
+check('nothing in the console', !odd.length, odd.slice(0, 3).join(' | ').slice(0, 300));
+a.close();
+b.close();
+done();

@@ -1,0 +1,469 @@
+import { DAYS, readingSpan, WPM, type PlanDay } from '../../shared/plan.ts';
+import { DEFAULT_PREFS, packDays, unpackDays, type Group, type LiveMessage, type Me, type Member, type OwnBook, type Prefs, type QuizResult, type Reading, type State, type SyncRequest, type Tick } from '../../shared/types.ts';
+import { api, ApiError } from './api.ts';
+import { clock, setServerTime, stamp, today } from './clock.svelte.ts';
+import { setAccent } from './device.svelte.ts';
+import { serverVersion } from './update.svelte.ts';
+
+/**
+ * Everything the app knows. The page works on its own copy: a tick counts at once, is kept on the device
+ * and goes to the server when there is a connection. The server merges (the later change wins) and tells
+ * the other devices and the group over the live connection.
+ */
+const STATE = 'beroea.state';
+const OUTBOX = 'beroea.outbox';
+
+type Outbox = Required<Omit<SyncRequest, 'prefs'>> & { prefs: { value: Partial<Prefs>; at: number } | null };
+const emptyOutbox = (): Outbox => ({ ticks: [], own: [], quiz: [], prefs: null });
+
+function load<T>(key: string): T | null {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null') as T | null;
+  } catch {
+    return null;
+  }
+}
+function save(key: string, value: unknown) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage full or switched off: the server still has everything.
+  }
+}
+
+class Store {
+  phase = $state<'loading' | 'guest' | 'ready'>('loading');
+  /** Something is waiting to be sent. */
+  pending = $state(false);
+  online = $state(navigator.onLine);
+  /** The live connection to the server stands. */
+  live = $state(false);
+
+  me = $state.raw<Me | null>(null);
+  prefs = $state.raw<Prefs>(DEFAULT_PREFS);
+  ticks = $state.raw<Map<number, Tick>>(new Map());
+  own = $state.raw<OwnBook[]>([]);
+  quiz = $state.raw<Map<number, QuizResult>>(new Map());
+  groups = $state.raw<Group[]>([]);
+  vapid = $state('');
+  private running = $state.raw<Reading | null>(null);
+  private prefsAt = 0;
+  private outbox: Outbox = emptyOutbox();
+
+  /** Read plan days. */
+  done = $derived(new Set([...this.ticks.values()].filter((t) => t[1] === 1).map((t) => t[0])));
+  /** What this person is reading right now. It ends on its own when its time is over. */
+  reading = $derived(this.running && this.running.until > clock.real ? this.running : null);
+  /** The book for the free time. */
+  book = $derived(this.own.find((b) => b.active && !b.deleted) ?? null);
+  /** Everyone from all groups once, without this person. */
+  mates = $derived.by(() => {
+    const seen = new Map<string, Member>();
+    for (const g of this.groups) for (const m of g.members) if (m.id !== this.me?.id && !seen.has(m.id)) seen.set(m.id, m);
+    return [...seen.values()];
+  });
+  /** Read days of the others, by person. */
+  matesDone = $derived(new Map(this.mates.map((m) => [m.id, unpackDays(m.bits)])));
+
+  constructor() {
+    const cached = load<State>(STATE);
+    const outbox = load<Outbox>(OUTBOX);
+    if (cached?.me) {
+      this.outbox = { ...emptyOutbox(), ...outbox };
+      this.pending = this.hasOutbox();
+      this.apply(cached, true);
+      this.phase = 'ready';
+    }
+    addEventListener('online', () => {
+      this.online = true;
+      this.retryMs = 1000;
+      void this.flush().then(() => this.refresh());
+      this.connect();
+    });
+    addEventListener('offline', () => (this.online = false));
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible' || this.phase !== 'ready') return;
+      // Phones cut the connection of a page in the background without telling it.
+      this.connect();
+      if (Date.now() - this.fetchedAt > 30_000) void this.refresh();
+      void this.flush();
+    });
+    // The same account in a second tab of this browser.
+    addEventListener('storage', (e) => {
+      if (e.key === STATE && e.newValue === null && this.phase === 'ready') this.forget();
+    });
+  }
+
+  // ---- State from the server ------------------------------------------------------------------------
+
+  private fetchedAt = 0;
+  private refreshing: Promise<void> | null = null;
+
+  refresh(): Promise<void> {
+    this.refreshing ??= (async () => {
+      try {
+        const s = await api<State | { me: null }>('state');
+        if (s.me) this.take(s as State);
+        else this.forget();
+      } catch {
+        if (this.phase === 'loading') this.phase = 'guest';
+      } finally {
+        this.refreshing = null;
+      }
+    })();
+    return this.refreshing;
+  }
+
+  private take(s: State) {
+    this.fetchedAt = Date.now();
+    // Someone else has signed in on this browser: what was waiting belongs to the person before.
+    if (this.me && this.me.id !== s.me.id) {
+      this.outbox = emptyOutbox();
+      save(OUTBOX, null);
+    }
+    this.apply(s);
+    save(STATE, s);
+    this.phase = 'ready';
+    this.connect();
+  }
+
+  private apply(s: State, cached = false) {
+    if (!cached) {
+      setServerTime(s.now);
+      serverVersion(s.version);
+    }
+    this.me = s.me;
+    this.vapid = s.vapid;
+    this.groups = s.groups;
+    this.running = s.reading;
+    const ticks = new Map(s.ticks.map((t) => [t[0], t]));
+    // What has not arrived there yet still counts here.
+    for (const t of this.outbox.ticks) if (t[2] > (ticks.get(t[0])?.[2] ?? 0)) ticks.set(t[0], t);
+    this.ticks = ticks;
+    const own = new Map(s.own.map((o) => [o.id, o]));
+    for (const o of this.outbox.own) if (o.at >= (own.get(o.id)?.at ?? 0)) own.set(o.id, o);
+    this.own = [...own.values()].sort((a, b) => b.created - a.created);
+    this.quiz = new Map([...this.outbox.quiz, ...s.quiz].map((q) => [q[0], q]));
+    this.prefsAt = s.prefsAt;
+    this.prefs = { ...DEFAULT_PREFS, ...s.prefs, ...this.outbox.prefs?.value };
+    setAccent(s.me.color);
+  }
+
+  /** Keeps the current state on the device, so the next start shows it without a connection. */
+  private remember() {
+    if (!this.me) return;
+    const s: State = {
+      me: this.me,
+      prefs: this.prefs,
+      prefsAt: this.prefsAt,
+      ticks: [...this.ticks.values()],
+      own: this.own,
+      quiz: [...this.quiz.values()],
+      reading: this.running,
+      groups: this.groups,
+      now: stamp(),
+      version: '',
+      vapid: this.vapid,
+    };
+    save(STATE, s);
+  }
+
+  /** Signed out here, elsewhere, or the account is gone. */
+  forget() {
+    save(STATE, null);
+    save(OUTBOX, null);
+    this.outbox = emptyOutbox();
+    this.pending = false;
+    this.disconnect();
+    this.me = null;
+    this.ticks = new Map();
+    this.own = [];
+    this.quiz = new Map();
+    this.groups = [];
+    this.running = null;
+    this.prefs = DEFAULT_PREFS;
+    this.phase = 'guest';
+    setAccent('#c4252d');
+    void navigator.clearAppBadge?.().catch(() => {});
+  }
+
+  // ---- Changes --------------------------------------------------------------------------------------
+
+  private hasOutbox = () => !!(this.outbox.ticks.length || this.outbox.own.length || this.outbox.quiz.length || this.outbox.prefs);
+  private flushing: Promise<void> | null = null;
+  private flushTimer: ReturnType<typeof setTimeout> | undefined;
+  private retryMs = 1000;
+
+  private queue(delay = 250) {
+    this.pending = true;
+    save(OUTBOX, this.outbox);
+    this.remember();
+    clearTimeout(this.flushTimer);
+    this.flushTimer = setTimeout(() => void this.flush(), delay);
+  }
+
+  /** Sends what is waiting. Repeating it does no harm, so after a failure it simply runs again. */
+  flush(): Promise<void> {
+    if (!this.hasOutbox() || !this.me) return Promise.resolve();
+    this.flushing ??= (async () => {
+      const sent = this.outbox;
+      const body: SyncRequest = { ticks: sent.ticks, own: sent.own, quiz: sent.quiz, ...(sent.prefs ? { prefs: sent.prefs } : {}) };
+      // New changes while this is under way go into a new box.
+      const mine = { ticks: [...sent.ticks], own: [...sent.own], quiz: [...sent.quiz], prefs: sent.prefs };
+      try {
+        const s = await api<State>('sync', { body });
+        this.outbox = {
+          ticks: this.outbox.ticks.filter((t) => !mine.ticks.includes(t)),
+          own: this.outbox.own.filter((o) => !mine.own.includes(o)),
+          quiz: this.outbox.quiz.filter((q) => !mine.quiz.includes(q)),
+          prefs: this.outbox.prefs === mine.prefs ? null : this.outbox.prefs,
+        };
+        save(OUTBOX, this.hasOutbox() ? this.outbox : null);
+        this.pending = this.hasOutbox();
+        this.retryMs = 1000;
+        this.take(s);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) return this.forget();
+        if (e instanceof ApiError && (e.status === 400 || e.status === 413)) {
+          // Refused for good: asking again would never end.
+          console.warn('Changes refused', e);
+          this.outbox = emptyOutbox();
+          save(OUTBOX, null);
+          this.pending = false;
+          return;
+        }
+        clearTimeout(this.flushTimer);
+        this.flushTimer = setTimeout(() => void this.flush(), this.retryMs);
+        this.retryMs = Math.min(60_000, this.retryMs * 2);
+      }
+    })().finally(() => {
+      this.flushing = null;
+      if (this.pending && this.retryMs === 1000) this.queue(0);
+    });
+    return this.flushing;
+  }
+
+  /** Marks a plan day as read or takes the mark back. */
+  tick(day: number, done: boolean) {
+    const t: Tick = [day, done ? 1 : 0, stamp(), today().key];
+    this.ticks = new Map(this.ticks).set(day, t);
+    this.outbox.ticks = [...this.outbox.ticks.filter((x) => x[0] !== day), t];
+    if (done && this.running?.day === day) this.running = null;
+    if (this.me) this.showSelf({ bits: packDays(this.done), last: done ? t[2] : undefined });
+    this.queue();
+  }
+
+  /** This person's own row in the groups, before the server answers. */
+  private showSelf(change: { bits?: string; last?: number; reading?: Reading | null }) {
+    const id = this.me!.id;
+    this.updateMember(id, (m) => ({ ...m, ...(change.bits !== undefined ? { bits: change.bits } : {}), ...(change.last ? { last: change.last, lastOn: today().key } : {}), ...(change.reading !== undefined ? { reading: change.reading } : {}) }));
+  }
+  private updateMember(id: string, change: (m: Member) => Member) {
+    this.groups = this.groups.map((g) => (g.members.some((m) => m.id === id) ? { ...g, members: g.members.map((m) => (m.id === id ? change(m) : m)) } : g));
+  }
+
+  setPrefs(value: Partial<Prefs>) {
+    this.prefs = { ...this.prefs, ...value };
+    this.outbox.prefs = { value: { ...this.outbox.prefs?.value, ...value }, at: stamp() };
+    this.queue(500);
+  }
+
+  saveQuiz(day: number, score: number, total: number) {
+    if (this.quiz.has(day)) return;
+    const q: QuizResult = [day, score, total, stamp()];
+    this.quiz = new Map(this.quiz).set(day, q);
+    this.outbox.quiz = [...this.outbox.quiz, q];
+    this.queue();
+  }
+
+  saveBook(book: Partial<OwnBook> & { title: string; total: number }): OwnBook {
+    const at = stamp();
+    const full: OwnBook = { id: crypto.randomUUID(), book: null, read: 0, active: 1, deleted: 0, created: at, finished: null, ...book, at };
+    const changed = [full];
+    // Only one book at a time is the current one.
+    if (full.active) for (const o of this.own) if (o.active && o.id !== full.id) changed.push({ ...o, active: 0, at });
+    const ids = new Set(changed.map((o) => o.id));
+    this.own = [...changed, ...this.own.filter((o) => !ids.has(o.id))].sort((a, b) => b.created - a.created);
+    this.outbox.own = [...changed, ...this.outbox.own.filter((o) => !ids.has(o.id))];
+    if (this.running?.day === null) this.running = null;
+    this.queue();
+    return full;
+  }
+
+  /** Counts one chapter of the current book as read (or one back). */
+  stepBook(book: OwnBook, by: 1 | -1) {
+    const read = Math.min(book.total, Math.max(0, book.read + by));
+    this.saveBook({ ...book, read, finished: read === book.total ? stamp() : null });
+  }
+
+  /** Quietly changes who I am: name, colour, visibility, notifications. */
+  async setMe(change: Partial<Pick<Me, 'name' | 'color' | 'share' | 'quiet'>> & { notify?: Partial<Me['notify']> }) {
+    const before = this.me!;
+    this.me = { ...before, ...change, notify: { ...before.notify, ...change.notify } };
+    if (change.color) setAccent(change.color);
+    try {
+      const r = await api<{ me: Me }>('me', { method: 'PATCH', body: change });
+      this.me = r.me;
+      this.updateMember(r.me.id, (m) => ({ ...m, name: r.me.name, color: r.me.color, share: r.me.share }));
+      this.remember();
+    } catch (e) {
+      this.me = before;
+      setAccent(before.color);
+      throw e;
+    }
+  }
+
+  // ---- Reading now ----------------------------------------------------------------------------------
+
+  start(what: { day: PlanDay } | { label: string; minutes: number }) {
+    const day = 'day' in what ? what.day : null;
+    const minutes = day ? Math.max(1, Math.round(day.words / WPM)) : (what as { minutes: number }).minutes;
+    const label = day ? day.title : (what as { label: string }).label;
+    const from = stamp();
+    const reading: Reading = { day: day?.id ?? null, label, minutes, from, until: from + readingSpan(minutes) * 60_000 };
+    this.running = reading;
+    if (this.me) this.showSelf({ reading });
+    this.remember();
+    // keepalive: the page may go to the background at this very moment, because the Bible opens.
+    fetch('/api/reading', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json', 'X-Beroea': '1' },
+      body: JSON.stringify(day ? { day: day.id } : { label, minutes }),
+    }).catch(() => {});
+  }
+
+  stop() {
+    this.running = null;
+    if (this.me) this.showSelf({ reading: null });
+    this.remember();
+    api('reading', { method: 'DELETE' }).catch(() => {});
+  }
+
+  // ---- Live connection ------------------------------------------------------------------------------
+
+  private socket: WebSocket | null = null;
+  private pingTimer: ReturnType<typeof setInterval> | undefined;
+  private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  private reconnectMs = 1000;
+  private pongAt = 0;
+  private hadConnection = false;
+
+  connect() {
+    if (this.phase !== 'ready' || !navigator.onLine) return;
+    if (this.socket && this.socket.readyState <= WebSocket.OPEN) {
+      if (this.socket.readyState === WebSocket.OPEN) this.ping();
+      return;
+    }
+    clearTimeout(this.reconnectTimer);
+    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/live`);
+    this.socket = ws;
+    ws.onopen = () => {
+      this.live = true;
+      this.reconnectMs = 1000;
+      this.pongAt = Date.now();
+      // Whatever happened while it was cut off.
+      if (this.hadConnection) void this.refresh();
+      this.hadConnection = true;
+      clearInterval(this.pingTimer);
+      this.pingTimer = setInterval(() => this.ping(), 45_000);
+    };
+    ws.onmessage = (e) => {
+      if (e.data === 'pong') this.pongAt = Date.now();
+      else this.receive(JSON.parse(e.data as string) as LiveMessage);
+    };
+    ws.onclose = (e) => {
+      if (this.socket !== ws) return;
+      this.socket = null;
+      this.live = false;
+      clearInterval(this.pingTimer);
+      if (e.code === 4001) return void this.refresh();
+      if (this.phase !== 'ready') return;
+      this.reconnectTimer = setTimeout(() => document.visibilityState === 'visible' && this.connect(), this.reconnectMs * (0.7 + Math.random() * 0.6));
+      this.reconnectMs = Math.min(60_000, this.reconnectMs * 2);
+    };
+  }
+
+  private ping() {
+    const ws = this.socket;
+    if (ws?.readyState !== WebSocket.OPEN) return;
+    const asked = Date.now();
+    ws.send('ping');
+    // No answer: the connection is dead, though the browser has not noticed.
+    setTimeout(() => this.socket === ws && this.pongAt < asked && ws.close(), 5000);
+  }
+
+  disconnect() {
+    clearTimeout(this.reconnectTimer);
+    clearInterval(this.pingTimer);
+    const ws = this.socket;
+    this.socket = null;
+    this.live = false;
+    this.hadConnection = false;
+    ws?.close();
+  }
+
+  private syncTimer: ReturnType<typeof setTimeout> | undefined;
+  private receive(m: LiveMessage) {
+    switch (m.t) {
+      case 'hello':
+        return serverVersion(m.v);
+      case 'tick': {
+        if (m.user === this.me?.id) {
+          const ticks = new Map(this.ticks);
+          let changed = false;
+          for (const t of m.ticks) {
+            if (t[2] <= (ticks.get(t[0])?.[2] ?? 0)) continue;
+            ticks.set(t[0], t);
+            changed = true;
+          }
+          if (changed) this.ticks = ticks;
+          this.remember();
+          return;
+        }
+        this.updateMember(m.user, (x) => {
+          const days = unpackDays(x.bits);
+          for (const [day, done] of m.ticks) if (done) days.add(day);
+          else days.delete(day);
+          const read = m.ticks.some((t) => t[1] === 1);
+          return { ...x, bits: packDays(days), ...(read ? { last: m.last, lastOn: m.ticks.at(-1)![3] } : {}) };
+        });
+        this.remember();
+        return;
+      }
+      case 'reading': {
+        // The server's clock ends it, whatever this device thinks what time it is.
+        if (m.user === this.me?.id) this.running = m.reading;
+        this.updateMember(m.user, (x) => ({ ...x, reading: m.reading }));
+        return;
+      }
+      case 'bye':
+        return void this.refresh();
+      case 'sync':
+        clearTimeout(this.syncTimer);
+        this.syncTimer = setTimeout(() => void this.refresh(), 150 + Math.random() * 350);
+    }
+  }
+}
+
+export const store = new Store();
+
+// ---- Questions the views ask -------------------------------------------------------------------------
+
+/** Someone's reading, if it is not over yet. */
+export const readingOf = (m: Member): Reading | null => (m.reading && m.reading.until > clock.real ? m.reading : null);
+
+/** Readings of earlier months that were left open. */
+export const openBefore = (): PlanDay[] => {
+  const t = today();
+  return DAYS.filter((d) => d.month >= store.prefs.startMonth && d.month < t.month && !store.done.has(d.id));
+};
+/** Open readings of this month up to yesterday. */
+export const openThisMonth = (): PlanDay[] => {
+  const t = today();
+  return DAYS.filter((d) => d.month >= store.prefs.startMonth && d.month === t.month && d.d < t.d && !store.done.has(d.id));
+};
+/** Readings due so far for someone who began with `startMonth`. */
+export const dueFor = (startMonth: number): number => Math.max(0, today().due - startMonth * 15);
+

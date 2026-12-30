@@ -1,0 +1,381 @@
+<script lang="ts">
+  import BookOpen from '@lucide/svelte/icons/book-open';
+  import Calendar from '@lucide/svelte/icons/calendar-days';
+  import History from '@lucide/svelte/icons/history';
+  import Settings from '@lucide/svelte/icons/settings';
+  import Users from '@lucide/svelte/icons/users';
+  import { onMount, tick } from 'svelte';
+  import AccountSheets from './components/AccountSheets.svelte';
+  import Avatar from './components/Avatar.svelte';
+  import BookEdge from './components/BookEdge.svelte';
+  import DaySheet from './components/DaySheet.svelte';
+  import GroupSheet from './components/GroupSheet.svelte';
+  import InstallSheet from './components/InstallSheet.svelte';
+  import InviteSheet from './components/InviteSheet.svelte';
+  import Mark from './components/Mark.svelte';
+  import MemberSheet from './components/MemberSheet.svelte';
+  import NewGroupSheet from './components/NewGroupSheet.svelte';
+  import OwnSheet from './components/OwnSheet.svelte';
+  import Toasts from './components/Toasts.svelte';
+  import { today } from './lib/clock.svelte.ts';
+  import { checkPush } from './lib/push.svelte.ts';
+  import { prepareQuiz } from './lib/quiz.ts';
+  import { match, navigate, openSheet, route } from './lib/router.svelte.ts';
+  import { openBefore, openThisMonth, store } from './lib/store.svelte.ts';
+  import { clearToasts } from './lib/toasts.svelte.ts';
+  import Auth from './views/Auth.svelte';
+  import Group from './views/Group.svelte';
+  import Invite from './views/Invite.svelte';
+  import Legal from './views/Legal.svelte';
+  import Plan from './views/Plan.svelte';
+  import Print from './views/Print.svelte';
+  import Quiz from './views/Quiz.svelte';
+  import Review from './views/Review.svelte';
+  import SettingsView from './views/Settings.svelte';
+  import Start from './views/Start.svelte';
+  import Today from './views/Today.svelte';
+  import Token from './views/Token.svelte';
+
+  const TABS = [
+    { path: '/', name: 'Heute', icon: BookOpen },
+    { path: '/plan', name: 'Plan', icon: Calendar },
+    { path: '/gruppe', name: 'Gruppe', icon: Users },
+    { path: '/rueckblick', name: 'Rückblick', icon: History },
+    { path: '/einstellungen', name: 'Einstellungen', icon: Settings },
+  ];
+  const TITLES: Record<string, string> = {
+    '/': 'Beröa', '/plan': 'Plan', '/gruppe': 'Gruppe', '/rueckblick': 'Rückblick', '/einstellungen': 'Einstellungen', '/anmelden': 'Anmelden', '/registrieren': 'Konto anlegen',
+    '/passwort': 'Passwort vergessen', '/impressum': 'Impressum', '/datenschutz': 'Datenschutz', '/plan/druck': 'Die Bibel in zwei Jahren',
+  };
+  let tab = $derived(TABS.findIndex((t) => t.path === route.path));
+  let quizDay = $derived.by(() => {
+    const id = Number(match('/quiz/:day')?.day);
+    return Number.isInteger(id) && id >= 0 && id < 360 ? id : null;
+  });
+  let inviteCode = $derived(match('/einladung/:code')?.code);
+  let inside = $derived(store.phase === 'ready' && tab >= 0);
+  /** Pages everyone may see. Everything else needs an account. */
+  let open = $derived(
+    inviteCode !== undefined || ['/impressum', '/datenschutz', '/plan/druck', '/bestaetigen', '/neues-passwort'].includes(route.path),
+  );
+  const AUTH: Record<string, 'login' | 'register' | 'forgot'> = { '/anmelden': 'login', '/registrieren': 'register', '/passwort': 'forgot' };
+
+  $effect(() => {
+    const name = quizDay !== null ? 'Quiz' : (TITLES[route.path] ?? 'Beröa');
+    document.title = name === 'Beröa' ? name : `${name}, Beröa`;
+  });
+  // Nobody signed in, or signed in already: the right page instead of an empty one.
+  $effect(() => {
+    // On the way to another page already.
+    if (route.path !== location.pathname) return;
+    if (store.phase === 'guest' && !open && !AUTH[route.path] && route.path !== '/') navigate('/anmelden', { replace: true });
+    if (store.phase === 'ready' && (AUTH[route.path] || (!open && tab < 0 && quizDay === null))) navigate('/', { replace: true });
+  });
+  // After changing the page the focus stands at its beginning, for keyboard and screen reader.
+  let first = true;
+  $effect(() => {
+    void route.path;
+    if (first) return void (first = false);
+    clearToasts();
+    void tick().then(() => document.querySelector<HTMLElement>('main h1[tabindex]')?.focus({ preventScroll: true }));
+  });
+
+  // Number on the icon of the installed app: what is still to be read today, with everything left open.
+  $effect(() => {
+    if (store.phase !== 'ready' || !navigator.setAppBadge) return;
+    const t = today();
+    const n = openBefore().length + openThisMonth().length + (t.day && !store.done.has(t.day.id) ? 1 : 0);
+    void (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+  });
+  $effect(() => {
+    if (store.phase !== 'ready') return;
+    void checkPush();
+    const day = today().day;
+    if (day && store.prefs.quiz) setTimeout(() => prepareQuiz(day), 3000);
+  });
+
+  /** A notification leads to "/?lesen=38": show that reading. */
+  function follow() {
+    const wanted = route.search.get('lesen');
+    if (wanted === null || store.phase !== 'ready') return;
+    const id = Number(wanted);
+    navigate('/', { replace: true });
+    if (Number.isInteger(id) && id >= 0 && id < 360) openSheet({ kind: 'day', day: id });
+  }
+  $effect(follow);
+  onMount(() => {
+    void store.refresh();
+    navigator.serviceWorker?.addEventListener('message', (e) => {
+      const to = (e.data as { open?: string } | null)?.open;
+      if (typeof to !== 'string') return;
+      const url = new URL(to);
+      if (url.origin === location.origin) navigate(url.pathname + url.search);
+    });
+  });
+
+  // The light behind the chosen tab glides over, its front edge first.
+  let bar = $state<HTMLElement>();
+  let lastA = 0;
+  let pill = $state({ a: 0, z: 0, ready: false, forward: true });
+  let size = $state({ w: 0, h: 0 });
+  $effect(() => {
+    void size.w;
+    void size.h;
+    const el = bar?.querySelectorAll<HTMLElement>('a.tab')[tab];
+    if (!el?.offsetWidth || !bar) return void (pill = { a: 0, z: 0, ready: false, forward: true });
+    const upright = matchMedia('(min-width: 900px)').matches;
+    const a = upright ? el.offsetTop : el.offsetLeft;
+    const z = upright ? bar.clientHeight - a - el.offsetHeight : bar.clientWidth - a - el.offsetWidth;
+    pill = { a, z, ready: true, forward: a > lastA };
+    lastA = a;
+  });
+</script>
+
+{#if store.phase === 'loading'}
+  <div class="wait" aria-label="Beröa wird geladen"></div>
+{:else if inside && !open}
+  <div class="app">
+    <nav bind:this={bar} bind:clientWidth={size.w} bind:clientHeight={size.h} aria-label="Hauptmenü">
+      <a class="brand" href="/" tabindex="-1" aria-hidden="true"><Mark size={32} />Beröa</a>
+      <i class={['pill', { ready: pill.ready, forward: pill.forward }]} style:--a="{pill.a}px" style:--z="{pill.z}px"></i>
+      {#each TABS as t, i (t.path)}
+        <a class={['tab', { last: i === 4 }]} href={t.path} aria-current={tab === i ? 'page' : undefined}><t.icon /><span>{t.name}</span></a>
+      {/each}
+    </nav>
+    <div class="top">
+      <div class="line">
+        <a class="brand" href="/"><Mark size={29} />Beröa</a>
+        {#if !store.online}<span class="off">Ohne Verbindung</span>{/if}
+        <a class="me" href="/einstellungen" aria-label="Einstellungen" aria-current={tab === 4 ? 'page' : undefined}><Avatar name={store.me!.name} color={store.me!.color} live={!!store.reading} size={34} /></a>
+      </div>
+      <BookEdge days={store.done} />
+    </div>
+    <main>
+      {#if route.path === '/plan'}<Plan />
+      {:else if route.path === '/gruppe'}<Group />
+      {:else if route.path === '/rueckblick'}<Review />
+      {:else if route.path === '/einstellungen'}<SettingsView />
+      {:else}<Today />{/if}
+    </main>
+  </div>
+{:else}
+  <main class="plain">
+    {#if inviteCode !== undefined}{#key inviteCode}<Invite code={inviteCode} />{/key}
+    {:else if route.path === '/impressum'}<Legal page="impressum" />
+    {:else if route.path === '/datenschutz'}<Legal page="datenschutz" />
+    {:else if route.path === '/plan/druck'}<Print />
+    {:else if route.path === '/bestaetigen'}<Token mode="verify" />
+    {:else if route.path === '/neues-passwort'}<Token mode="reset" />
+    {:else if store.phase === 'ready' && quizDay !== null}<div class="room">{#key quizDay}<Quiz id={quizDay} />{/key}</div>
+    {:else if AUTH[route.path]}<Auth mode={AUTH[route.path]} />
+    {:else if store.phase === 'guest'}<Start />{/if}
+  </main>
+{/if}
+
+{#if store.phase === 'ready' && route.sheet}
+  {const s = $derived(route.sheet)}
+  {#key JSON.stringify(s)}
+    {#if s.kind === 'day'}<DaySheet id={s.day} />
+    {:else if s.kind === 'own'}<OwnSheet />
+    {:else if s.kind === 'invite'}<InviteSheet id={s.group} />
+    {:else if s.kind === 'new-group'}<NewGroupSheet />
+    {:else if s.kind === 'group'}<GroupSheet id={s.group} />
+    {:else if s.kind === 'member'}<MemberSheet id={s.group} user={s.user} />
+    {:else if s.kind === 'install'}<InstallSheet />
+    {:else}<AccountSheets kind={s.kind} />{/if}
+  {/key}
+{/if}
+<Toasts />
+
+<style>
+  .wait {
+    min-height: 100dvh;
+  }
+  .app {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--ground);
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 0;
+  }
+  .line {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 48px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 740;
+    font-size: 24px;
+    font-stretch: 88%;
+    text-decoration: none;
+    min-height: 44px;
+  }
+  .me {
+    margin-inline-start: auto;
+    margin-inline-end: -5px;
+    padding: 5px;
+    border-radius: 50%;
+    text-decoration: none;
+  }
+  .me:focus-visible {
+    border-radius: 50%;
+  }
+  .off {
+    font-size: 15px;
+    color: var(--soft);
+    margin-inline-start: auto;
+  }
+  .off + .me {
+    margin-inline-start: 0;
+  }
+  main {
+    padding: 24px 16px calc(104px + var(--safe-b));
+    max-width: var(--wide);
+    width: 100%;
+  }
+  main.plain {
+    padding: 0;
+    max-width: none;
+  }
+  .room {
+    padding: 14px 16px calc(40px + var(--safe-b));
+  }
+
+  nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 7px 8px calc(7px + var(--safe-b));
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+  }
+  nav .brand,
+  nav .last {
+    display: none;
+  }
+  .tab {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 7px 0 5px;
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 1.25;
+    color: var(--soft);
+    text-decoration: none;
+    transition: color 0.25s;
+  }
+  .tab :global(svg) {
+    transition: transform 0.35s var(--spring);
+  }
+  .tab:active :global(svg) {
+    transform: scale(0.88);
+  }
+  .tab[aria-current] {
+    color: var(--accent-text);
+    font-weight: 620;
+  }
+  .pill {
+    position: absolute;
+    left: var(--a);
+    right: var(--z);
+    top: 7px;
+    height: 50px;
+    border-radius: 14px;
+    background: var(--accent-wash);
+    opacity: 0;
+  }
+  .pill.ready {
+    opacity: 1;
+    transition:
+      left 0.24s var(--out),
+      right 0.42s var(--out),
+      top 0.24s var(--out),
+      bottom 0.42s var(--out),
+      background-color 0.3s;
+  }
+  .pill.ready.forward {
+    transition:
+      left 0.42s var(--out),
+      right 0.24s var(--out),
+      top 0.42s var(--out),
+      bottom 0.24s var(--out),
+      background-color 0.3s;
+  }
+
+  @media (min-width: 900px) {
+    .app {
+      grid-template-columns: 226px minmax(0, 1fr);
+      max-width: 1360px;
+      margin: 0 auto;
+    }
+    nav {
+      position: sticky;
+      top: 0;
+      inset-block-end: auto;
+      height: 100dvh;
+      grid-row: 1 / 3;
+      grid-template-columns: 1fr;
+      grid-auto-rows: max-content;
+      align-content: start;
+      gap: 3px;
+      padding: 20px 14px;
+      background: none;
+      border: 0;
+    }
+    nav .brand {
+      display: flex;
+      padding: 0 10px;
+      margin-bottom: 20px;
+    }
+    nav .last {
+      display: flex;
+    }
+    .tab {
+      flex-direction: row;
+      gap: 13px;
+      height: 47px;
+      padding: 0 13px;
+      font-size: 17px;
+    }
+    .pill {
+      left: 14px;
+      right: 14px;
+      top: var(--a);
+      bottom: var(--z);
+      height: auto;
+      background: var(--paper);
+      box-shadow: var(--shade);
+    }
+    .line {
+      display: none;
+    }
+    .top {
+      padding: 20px 32px 0 16px;
+    }
+    main {
+      padding: 30px 32px 60px 16px;
+      max-width: none;
+    }
+    .room {
+      padding-top: 40px;
+    }
+  }
+  @media (min-width: 900px) and (hover: hover) {
+    .tab:not([aria-current]):hover {
+      color: var(--ink);
+    }
+  }
+</style>

@@ -1,0 +1,127 @@
+// Takes pictures of every page in the states and sizes that matter and checks each for things that are
+// wrong in any design: content wider than the screen, tap targets that are too small, text with too little
+// contrast, messages in the console. Needs seed.mjs.
+//   node scripts/checks/tour.mjs [part of a scene name ...]
+import { browser, OUT, report, signIn, sleep } from './cdp.mjs';
+
+const only = process.argv.slice(2);
+const { check, note, done } = report();
+const SIZES = { phone: [390, 844], small: [320, 640], tablet: [820, 1180], desktop: [1360, 860] };
+
+/** Runs in the page: what is too wide, too small to tap or too pale to read. */
+const LOOK = `(() => {
+  const out = [];
+  const W = innerWidth;
+  if (document.documentElement.scrollWidth > W) out.push('page is ' + document.documentElement.scrollWidth + ' wide');
+  const name = (e) => (e.tagName.toLowerCase() + (e.className && e.className.baseVal === undefined ? '.' + String(e.className).split(' ')[0] : '') + ' "' + (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 30) + '"');
+  const dialog = document.querySelector('dialog[open]');
+  const root = dialog ?? document;
+  const visible = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('[inert]');
+  for (const e of root.querySelectorAll('a, button, input, select, [role=switch]')) {
+    if (!visible(e) || e.closest('.vh') || e.matches('.vh, [tabindex="-1"]')) continue;
+    const r = e.getBoundingClientRect();
+    if (!r.width || e.type === 'range') continue;
+    const inText = e.tagName === 'A' && getComputedStyle(e).display === 'inline';
+    const label = e.closest('label');
+    const box = label ? label.getBoundingClientRect() : r;
+    if (!inText && (box.height < 40 || box.width < 40)) out.push('small target ' + Math.round(box.width) + 'x' + Math.round(box.height) + ' ' + name(e));
+    if (r.right > W + 1 || r.left < -1) out.push('outside ' + name(e));
+  }
+  // Contrast of every piece of text against the first opaque ground behind it.
+  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); const d = ctx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+  const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+  const lum = (c) => { const f = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+  const ground = (e) => { const stack = []; for (let x = e; x; x = x.parentElement) { const c = rgba(getComputedStyle(x).backgroundColor); if (c[3] > 0) stack.push(c); if (c[3] > 0.99) break; } let g = [255, 255, 255, 1]; for (const c of stack.reverse()) g = over(c, g); return g; };
+  const seen = new Set();
+  const walk = document.createTreeWalker(dialog ?? document.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const t = walk.currentNode;
+    const e = t.parentElement;
+    if (!t.textContent.trim() || !visible(e) || e.closest('.vh, [disabled], script, style, .fill')) continue;
+    const s = getComputedStyle(e);
+    const g = ground(e);
+    const c = over(rgba(s.color), g);
+    const [a, b] = [lum(c), lum(g)].sort((x, y) => y - x);
+    const ratio = (a + 0.05) / (b + 0.05);
+    const big = parseFloat(s.fontSize) >= 24 || (parseFloat(s.fontSize) >= 18.6 && Number(s.fontWeight) >= 700);
+    if (ratio < (big ? 3 : 4.5)) { const k = 'contrast ' + ratio.toFixed(2) + ' ' + name(e); if (!seen.has(k)) { seen.add(k); out.push(k); } }
+    // Text that is cut off.
+    if (e.scrollWidth > e.clientWidth + 1 && s.overflow !== 'visible' && s.display !== 'inline' && e.clientWidth) out.push('cut off ' + name(e));
+  }
+  return out;
+})()`;
+
+const now = '2027-02-09T06:40';
+const jonas = (await signIn(0)).cookie;
+const lea = (await signIn(3)).cookie;
+/** [name, account, pretended date, path, what to do then, sizes] */
+const all = Object.keys(SIZES);
+const SCENES = [
+  ['start', null, null, '/', null, all],
+  ['login', null, null, '/anmelden', null, ['phone', 'desktop']],
+  ['register', null, null, '/registrieren', null, ['phone', 'small', 'desktop']],
+  ['forgot', null, null, '/passwort', null, ['phone']],
+  ['imprint', null, null, '/impressum', null, ['phone', 'desktop']],
+  ['privacy', null, null, '/datenschutz', null, ['phone', 'small']],
+  ['print', null, null, '/plan/druck', null, ['phone', 'desktop']],
+  ['today', jonas, now, '/', null, all],
+  ['today-before', jonas, '2026-12-30T21:00', '/', null, ['phone', 'desktop']],
+  ['today-free', jonas, '2027-02-20T07:00', '/', null, ['phone', 'desktop']],
+  ['today-free-none', lea, '2027-02-20T07:00', '/', null, ['phone']],
+  ['today-new-month', lea, '2027-03-01T07:00', '/', null, ['phone', 'desktop']],
+  ['today-end', jonas, '2029-01-10T07:00', '/', null, ['phone']],
+  ['today-lea', lea, now, '/', null, ['phone', 'small', 'desktop']],
+  ['today-all', jonas, now, '/', (b) => b.click('.fold', 'Alle 15'), ['phone']],
+  ['plan', jonas, now, '/plan', null, all],
+  ['plan-open', jonas, now, '/plan', (b) => b.click('button', 'Nur offene'), ['phone', 'desktop']],
+  ['plan-search', jonas, now, '/plan', async (b) => { await b.click('[aria-label="Eine Stelle suchen"]'); await b.type('input[type=search]', 'Römer 8'); await sleep(300); }, ['phone', 'small']],
+  ['group', jonas, now, '/gruppe', null, all],
+  ['review', jonas, now, '/rueckblick', null, all],
+  ['settings', jonas, now, '/einstellungen', null, all],
+  ['quiz', jonas, now, '/quiz/23', null, ['phone', 'desktop']],
+  ['quiz-small', jonas, now, '/quiz/11', null, ['small']],
+  ['day', jonas, now, '/', (b) => b.click('.row', 'Hiob'), all],
+  ['own', jonas, '2027-02-20T07:00', '/', (b) => b.click('button', 'Etwas anderes aussuchen'), ['phone', 'desktop']],
+  ['invite', jonas, now, '/gruppe', (b) => b.click('.more', 'Freunde einladen'), ['phone', 'desktop']],
+  ['group-sheet', jonas, now, '/gruppe', (b) => b.click('[aria-label="Gruppe verwalten"]'), ['phone', 'small']],
+  ['member', jonas, now, '/gruppe', (b) => b.click('li button', 'Miriam'), ['phone', 'desktop']],
+  ['member-long', jonas, now, '/gruppe', (b) => b.click('li button', 'Maximilian'), ['small']],
+  ['install', jonas, now, '/einstellungen', (b) => b.click('.set', 'Startbildschirm'), ['phone']],
+  ['password', jonas, now, '/einstellungen', (b) => b.click('.set', 'Passwort ändern'), ['phone']],
+  ['delete', jonas, now, '/einstellungen', (b) => b.click('.set', 'Konto löschen'), ['phone']],
+];
+
+/** Two browsers side by side, one for each half of the pictures. */
+const jobs = SCENES.filter(([n]) => !only.length || only.some((o) => n === o || (o.endsWith('*') && n.startsWith(o.slice(0, -1)))))
+  .flatMap(([n, who, when, path, act, sizes]) => sizes.flatMap((s) => ['light', 'dark'].map((theme) => ({ n, who, when, path, act, s, theme }))))
+  // In the dark only one size each: colours do not depend on the width.
+  .filter((j) => j.theme === 'light' || j.s === 'phone' || j.s === 'desktop');
+async function worker(k) {
+  const b = await browser('tour-' + k);
+  while (jobs.length) {
+    const j = jobs.shift();
+    const title = `${j.n}-${j.s}-${j.theme}`;
+    try {
+      await b.send('Network.clearBrowserCookies');
+      if (j.who) await b.send('Network.setCookie', { name: 'beroea_session', value: j.who, url: process.env.BASE ?? 'http://localhost:5190', httpOnly: true });
+      await b.go('/robots.txt', 150);
+      await b.evaluate(`localStorage.clear(); sessionStorage.clear(); ${j.when ? `localStorage.setItem('beroea.now', '${j.when}')` : ''}`);
+      await b.scheme(j.theme);
+      await b.size(...SIZES[j.s]);
+      b.errors.length = 0;
+      await b.go(j.path, 700);
+      if (j.act) await j.act(b);
+      await sleep(j.n === 'start' ? 2300 : 300);
+      const found = await b.evaluate(LOOK);
+      check(title, !found.length && !b.errors.length, [...found.slice(0, 8), ...b.errors.slice(0, 2).map((e) => e.split('\n')[0])].join(' | '));
+      await b.shot(title + '.png', { full: !j.act });
+    } catch (e) {
+      check(title, false, e.message.slice(0, 200));
+    }
+  }
+  b.close();
+}
+await Promise.all([worker(1), worker(2)]);
+note(`Pictures in ${OUT}`);
+done();

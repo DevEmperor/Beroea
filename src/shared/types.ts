@@ -1,0 +1,178 @@
+// What the server and the app exchange.
+
+/** [plan day 0–359, read 0/1, when it was set (ms), calendar date it was read on "2027-01-05"] */
+export type Tick = [day: number, done: 0 | 1, at: number, on: string];
+
+/** Something someone reads on their own in the free time from the 16th on. */
+export interface OwnBook {
+  id: string;
+  title: string;
+  /** Index of the Bible book, or null for something with a title of its own. */
+  book: number | null;
+  /** Chapters or sections in total. */
+  total: number;
+  /** How many of them are read. */
+  read: number;
+  /** The one offered on "Heute". */
+  active: 0 | 1;
+  deleted: 0 | 1;
+  created: number;
+  finished: number | null;
+  at: number;
+}
+
+export type QuizResult = [day: number, score: number, total: number, at: number];
+
+/** Settings that travel with the account. Device settings (theme, animations) stay on the device. */
+export interface Prefs {
+  tool: 'bibleserver' | 'youversion' | 'own';
+  bibleserver: string;
+  youversion: string;
+  watchword: boolean;
+  videos: boolean;
+  quiz: boolean;
+  /** First plan month that counts, for people who join later. */
+  startMonth: number;
+  /** Steps of the getting-started list that were done or put away. */
+  hints: string[];
+  /** Plan month whose beginning has been announced. */
+  seenMonth: number;
+}
+
+export const DEFAULT_PREFS: Prefs = {
+  tool: 'bibleserver',
+  bibleserver: 'LUT',
+  youversion: '73',
+  watchword: true,
+  videos: true,
+  quiz: true,
+  startMonth: 0,
+  hints: [],
+  seenMonth: -1,
+};
+
+export interface Notify {
+  /** Someone starts reading. */
+  start: 0 | 1;
+  /** Someone has finished the day. */
+  done: 0 | 1;
+  /** Daily reminder on reading days, only when the day is still open. */
+  remind: 0 | 1;
+  /** "06:30" */
+  remindAt: string;
+  tz: string;
+}
+
+export interface Me {
+  id: string;
+  email: string;
+  name: string;
+  color: string;
+  emailVerified: boolean;
+  pendingEmail: string | null;
+  /** Others see the progress. */
+  share: 0 | 1;
+  /** Read without anybody noticing. */
+  quiet: 0 | 1;
+  notify: Notify;
+  created: number;
+}
+
+export interface Reading {
+  /** Plan day, or null for own reading. */
+  day: number | null;
+  /** "Hiob 15–17" */
+  label: string;
+  minutes: number;
+  from: number;
+  until: number;
+}
+
+export interface Member {
+  id: string;
+  name: string;
+  color: string;
+  role: Role;
+  joined: number;
+  startMonth: number;
+  share: 0 | 1;
+  /** Read days as bits, base64 (45 bytes). Empty when not shared. */
+  bits: string;
+  /** Last time something was ticked. */
+  last: number | null;
+  /** Last calendar date something was read. */
+  lastOn: string | null;
+  reading: Reading | null;
+  quiz: [right: number, asked: number];
+}
+
+export type Role = 'owner' | 'member';
+
+export interface Group {
+  id: string;
+  name: string;
+  role: Role;
+  /** Code for the invitation link. */
+  invite: string;
+  members: Member[];
+}
+
+export interface State {
+  me: Me;
+  prefs: Prefs;
+  prefsAt: number;
+  ticks: Tick[];
+  own: OwnBook[];
+  quiz: QuizResult[];
+  reading: Reading | null;
+  groups: Group[];
+  now: number;
+  version: string;
+  vapid: string;
+}
+
+export interface SyncRequest {
+  ticks?: Tick[];
+  own?: OwnBook[];
+  quiz?: QuizResult[];
+  prefs?: { value: Partial<Prefs>; at: number };
+}
+
+/** Pushed over the socket to every device of everyone concerned. */
+export type LiveMessage =
+  | { t: 'hello'; v: string }
+  | { t: 'tick'; user: string; ticks: Tick[]; last: number | null }
+  | { t: 'reading'; user: string; reading: Reading | null }
+  /** Something else changed (members, names, own books, settings): fetch the state again. */
+  | { t: 'sync' }
+  /** The session of this connection has ended. */
+  | { t: 'bye' };
+
+export const LIMITS = {
+  membersPerGroup: 40,
+  groupsPerUser: 8,
+  ownBooks: 200,
+  emailsPerMonth: 2500,
+  /** Part of these that only forgotten passwords may use. */
+  emailsKeptForPasswords: 500,
+  emailsPerPersonAndDay: 8,
+  /** A whole congregation may sign up from the same Wi-Fi. */
+  emailsPerNetworkAndDay: 80,
+  accountsPerNetworkAndDay: 50,
+  changesPerPersonAndDay: 3000,
+  pushDevices: 8,
+};
+
+/** Read days as bits, 8 per byte. */
+export function packDays(days: Iterable<number>): string {
+  const bytes = new Uint8Array(45);
+  for (const d of days) if (d >= 0 && d < 360) bytes[d >> 3] |= 1 << (d & 7);
+  return btoa(String.fromCharCode(...bytes));
+}
+export function unpackDays(bits: string): Set<number> {
+  const out = new Set<number>();
+  if (!bits) return out;
+  const s = atob(bits);
+  for (let i = 0; i < s.length; i++) for (let b = 0; b < 8; b++) if (s.charCodeAt(i) & (1 << b)) out.add(i * 8 + b);
+  return out;
+}
