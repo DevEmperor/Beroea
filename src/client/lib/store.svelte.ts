@@ -2,10 +2,13 @@ import { DAYS, planAt, readingSpan, WPM, type DayInfo, type PlanDay } from '../.
 import { DEFAULT_PREFS, packDays, unpackDays, type Group, type LiveMessage, type Me, type Member, type OwnBook, type Prefs, type QuizResult, type Reading, type State, type SyncRequest, type Tick } from '../../shared/types.ts';
 import { api, ApiError } from './api.ts';
 import { clock, setServerTime, stamp, today } from './clock.svelte.ts';
+import { cleanPrefs } from '../../shared/clean.ts';
 import { DEFAULT_COLOR } from '../../shared/color.ts';
 import { setAccent } from './device.svelte.ts';
 import { calmDown, celebrate } from './feast.svelte.ts';
+import { keep, kept, OUTBOX, STATE } from './keep.ts';
 import { guestStart, planStart, setPlanStart } from './schedule.svelte.ts';
+import { emptyOutbox, isMe, object, soundOutbox, soundState, type Outbox } from './sound.ts';
 import { serverVersion } from './update.svelte.ts';
 
 /**
@@ -13,27 +16,9 @@ import { serverVersion } from './update.svelte.ts';
  * and goes to the server when there is a connection. The server merges (the later change wins) and tells
  * the other devices and the group over the live connection.
  */
-const STATE = 'beroea.state';
-const OUTBOX = 'beroea.outbox';
 
-type Outbox = Required<Omit<SyncRequest, 'prefs'>> & { prefs: { value: Partial<Prefs>; at: number } | null };
-const emptyOutbox = (): Outbox => ({ ticks: [], own: [], quiz: [], prefs: null });
-
-function load<T>(key: string): T | null {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? 'null') as T | null;
-  } catch {
-    return null;
-  }
-}
-function save(key: string, value: unknown) {
-  try {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Storage full or switched off: the server still has everything.
-  }
-}
+/** An answer that is none: the sign-in page of a public network, or half of one. Asking again may help. */
+const nonsense = () => new ApiError(0, 'error', 'Not an answer from Beröa');
 
 class Store {
   phase = $state<'loading' | 'guest' | 'ready'>('loading');
@@ -53,6 +38,8 @@ class Store {
   private running = $state.raw<Reading | null>(null);
   private prefsAt = 0;
   private outbox: Outbox = emptyOutbox();
+  /** Whose changes were waiting when the page was opened. */
+  private outboxOf: string | null = null;
 
   /** Read plan days. */
   done = $derived(new Set([...this.ticks.values()].filter((t) => t[1] === 1).map((t) => t[0])));
@@ -70,11 +57,16 @@ class Store {
   matesDone = $derived(new Map(this.mates.map((m) => [m.id, unpackDays(m.bits)])));
 
   constructor() {
-    const cached = load<State>(STATE);
-    const outbox = load<Outbox>(OUTBOX);
-    if (cached?.me) {
-      this.outbox = { ...emptyOutbox(), ...outbox };
+    const cached = soundState(kept(STATE));
+    const waiting = kept(OUTBOX);
+    const from = object(waiting) && typeof waiting.user === 'string' ? waiting.user : null;
+    // Without a state it is not known yet who will be signed in: then only with the name of the person on it.
+    if (cached ? !from || from === cached.me.id : from) {
+      this.outbox = soundOutbox(waiting);
+      this.outboxOf = from;
       this.pending = this.hasOutbox();
+    }
+    if (cached) {
       this.apply(cached, true);
       this.phase = 'ready';
     }
@@ -102,6 +94,8 @@ class Store {
 
   private fetchedAt = 0;
   private refreshing: Promise<void> | null = null;
+  /** How long until it asks again who is signed in, when there was no answer. */
+  private askMs = 3000;
   /** Counts what came in over the live connection. */
   private heard = 0;
 
@@ -114,13 +108,24 @@ class Store {
     this.refreshing ??= (async () => {
       const heard = this.heard;
       try {
-        const s = await api<State | { me: null }>('state');
-        if (s.me) {
-          this.take(s as State);
+        const r = await api<State | { me: null }>('state');
+        const s = soundState(r, true);
+        if (s) {
+          this.take(s);
           this.overtaken(heard);
-        } else this.forget();
+          // What an earlier visit could not send any more.
+          if (this.hasOutbox() && !this.flushing) this.queue(0);
+        } else if (r.me === null) this.forget();
+        else throw nonsense();
+        this.askMs = 3000;
       } catch {
         if (this.phase === 'loading') this.phase = 'guest';
+        // Nobody knows yet whether someone is signed in here, so the question stays open.
+        if (this.phase === 'guest' && navigator.onLine) {
+          clearTimeout(this.syncTimer);
+          this.syncTimer = setTimeout(() => void this.refresh(), this.askMs);
+          this.askMs = Math.min(60_000, this.askMs * 2);
+        }
       } finally {
         this.refreshing = null;
       }
@@ -131,12 +136,15 @@ class Store {
   private take(s: State) {
     this.fetchedAt = Date.now();
     // Someone else has signed in on this browser: what was waiting belongs to the person before.
-    if (this.me && this.me.id !== s.me.id) {
+    const before = this.me?.id ?? this.outboxOf;
+    if (before && before !== s.me.id) {
       this.outbox = emptyOutbox();
-      save(OUTBOX, null);
+      this.pending = false;
+      keep(OUTBOX, null);
     }
+    this.outboxOf = null;
     this.apply(s);
-    save(STATE, s);
+    keep(STATE, s);
     this.phase = 'ready';
     this.connect();
   }
@@ -159,7 +167,7 @@ class Store {
     this.own = [...own.values()].sort((a, b) => b.created - a.created);
     this.quiz = new Map([...this.outbox.quiz, ...s.quiz].map((q) => [q[0], q]));
     this.prefsAt = s.prefsAt;
-    this.prefs = { ...DEFAULT_PREFS, ...s.prefs, ...this.outbox.prefs?.value };
+    this.prefs = cleanPrefs({ ...s.prefs, ...this.outbox.prefs?.value });
     setPlanStart(this.prefs.start);
     setAccent(s.me.color);
   }
@@ -180,14 +188,18 @@ class Store {
       version: '',
       vapid: this.vapid,
     };
-    save(STATE, s);
+    keep(STATE, s);
+  }
+  private keepOutbox() {
+    keep(OUTBOX, this.hasOutbox() ? { ...this.outbox, user: this.me?.id } : null);
   }
 
   /** Signed out here, elsewhere, or the account is gone. */
   forget() {
-    save(STATE, null);
-    save(OUTBOX, null);
+    keep(STATE, null);
+    keep(OUTBOX, null);
     this.outbox = emptyOutbox();
+    this.outboxOf = null;
     this.pending = false;
     this.disconnect();
     this.me = null;
@@ -212,7 +224,7 @@ class Store {
 
   private queue(delay = 250) {
     this.pending = true;
-    save(OUTBOX, this.outbox);
+    this.keepOutbox();
     this.remember();
     clearTimeout(this.flushTimer);
     this.flushTimer = setTimeout(() => void this.flush(), delay);
@@ -228,25 +240,29 @@ class Store {
       const mine = { ticks: [...sent.ticks], own: [...sent.own], quiz: [...sent.quiz], prefs: sent.prefs };
       const heard = this.heard;
       try {
-        const s = await api<State>('sync', { body });
+        const s = soundState(await api('sync', { body }), true);
+        // Only a real answer means that it has arrived.
+        if (!s) throw nonsense();
         this.outbox = {
           ticks: this.outbox.ticks.filter((t) => !mine.ticks.includes(t)),
           own: this.outbox.own.filter((o) => !mine.own.includes(o)),
           quiz: this.outbox.quiz.filter((q) => !mine.quiz.includes(q)),
           prefs: this.outbox.prefs === mine.prefs ? null : this.outbox.prefs,
         };
-        save(OUTBOX, this.hasOutbox() ? this.outbox : null);
+        this.keepOutbox();
         this.pending = this.hasOutbox();
         this.retryMs = 1000;
         this.take(s);
         this.overtaken(heard);
       } catch (e) {
-        if (e instanceof ApiError && e.status === 401) return this.forget();
-        if (e instanceof ApiError && (e.status === 400 || e.status === 413)) {
+        // Only what the server itself has said counts, not what something on the way there answers.
+        const said = e instanceof ApiError && e.code !== 'error' ? e.status : 0;
+        if (said === 401) return this.forget();
+        if (said === 400 || said === 413) {
           // Refused for good: asking again would never end.
           console.warn('Changes refused', e);
           this.outbox = emptyOutbox();
-          save(OUTBOX, null);
+          this.keepOutbox();
           this.pending = false;
           return;
         }
@@ -335,19 +351,24 @@ class Store {
     this.me = { ...before, ...change, notify: { ...before.notify, ...change.notify } };
     if (change.color) setAccent(change.color);
     try {
-      const r = await api<{ me: Me }>('me', { method: 'PATCH', body: change });
-      this.me = r.me;
-      this.updateMember(r.me.id, (m) => ({ ...m, name: r.me.name, color: r.me.color, share: r.me.share }));
+      const { me } = await api<{ me: Me }>('me', { method: 'PATCH', body: change });
+      if (!isMe(me)) throw nonsense();
+      this.me = me;
+      this.updateMember(me.id, (m) => ({ ...m, name: me.name, color: me.color, share: me.share }));
       this.remember();
     } catch (e) {
-      this.me = before;
-      setAccent(before.color);
+      // Signed out in the meantime: then there is nobody to give it back to.
+      if (this.me) {
+        this.me = before;
+        setAccent(before.color);
+      }
       throw e;
     }
   }
   /** A new profile picture, or none any more. */
   async setPicture(picture: Blob | null) {
     const { me } = await api<{ me: Me }>('me/picture', picture ? { method: 'PUT', body: picture } : { method: 'DELETE' });
+    if (!isMe(me)) throw nonsense();
     this.me = me;
     this.updateMember(me.id, (m) => ({ ...m, picture: me.picture }));
     this.remember();
@@ -396,7 +417,13 @@ class Store {
       return;
     }
     clearTimeout(this.reconnectTimer);
-    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/live`);
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/live`);
+    } catch {
+      // Not allowed here: the page still hears of changes whenever it asks.
+      return;
+    }
     this.socket = ws;
     ws.onopen = () => {
       this.live = true;
@@ -409,8 +436,13 @@ class Store {
       this.pingTimer = setInterval(() => this.ping(), 45_000);
     };
     ws.onmessage = (e) => {
-      if (e.data === 'pong') this.pongAt = Date.now();
-      else this.receive(JSON.parse(e.data as string) as LiveMessage);
+      if (e.data === 'pong') return void (this.pongAt = Date.now());
+      try {
+        this.receive(JSON.parse(e.data as string) as LiveMessage);
+      } catch {
+        // Not understood, for example from a newer version of the server: then ask for everything.
+        this.refreshSoon();
+      }
     };
     ws.onclose = (e) => {
       if (this.socket !== ws) return;

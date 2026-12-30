@@ -184,7 +184,8 @@ export function packDays(days: Iterable<number>): string {
 }
 export function unpackDays(bits: string): Set<number> {
   const out = new Set<number>();
-  if (!bits) return out;
+  // Nothing, or something damaged.
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(bits) || bits.length % 4) return out;
   const s = atob(bits);
   for (let i = 0; i < s.length; i++) for (let b = 0; b < 8; b++) if (s.charCodeAt(i) & (1 << b)) out.add(i * 8 + b);
   return out;

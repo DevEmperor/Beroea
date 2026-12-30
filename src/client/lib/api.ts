@@ -17,6 +17,8 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
       headers: { 'Content-Type': file?.type ?? 'application/json', 'X-Beroea': '1' },
       body: file ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
       credentials: 'same-origin',
+      // A connection that hangs would otherwise hold up everything behind it for minutes.
+      signal: AbortSignal.timeout?.(file ? 90_000 : 30_000),
     });
   } catch {
     throw new ApiError(0, 'offline', 'No connection');
@@ -28,6 +30,8 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     // Not JSON, for example an error page in front of the server.
   }
   if (!res.ok) throw new ApiError(res.status, data?.error ?? 'error', data?.message ?? res.statusText);
+  // Every answer of the server is an object. Anything else comes from somewhere on the way to it.
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new ApiError(0, 'error', 'Not an answer from Beröa');
   return data as T;
 }
 
@@ -48,6 +52,7 @@ const MESSAGES: Record<string, string> = {
   'too-many-groups': 'Du bist schon in acht Gruppen, mehr gehen nicht',
   'no-consent': 'Ohne deine Zustimmung kann Beröa nicht speichern, was du gelesen hast',
   'bad-picture': 'Dieses Bild lässt sich nicht verwenden',
+  invalid: 'Das lässt sich so nicht speichern. Prüfe, was du geschrieben hast.',
   unauthorized: 'Du bist nicht mehr angemeldet',
   'push-failed': 'Die Probe-Mitteilung kam nicht an. Schalte die Mitteilungen einmal aus und wieder ein.',
 };

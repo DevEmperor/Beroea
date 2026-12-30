@@ -14,6 +14,7 @@
   let wrong = $state('');
   let password = $state('');
   let changed = $state(false);
+  let busy = $state(false);
 
   onMount(async () => {
     // The key does not stay in the address bar.
@@ -31,6 +32,8 @@
   });
   async function save(e: SubmitEvent) {
     e.preventDefault();
+    if (busy) return;
+    busy = true;
     wrong = '';
     try {
       const r = await api<{ leftGroups?: boolean }>('auth/reset', { body: { token, password } });
@@ -40,6 +43,8 @@
       if (r.leftGroups) toast('Deine E-Mail-Adresse war noch nicht bestätigt. Zur Sicherheit bist du nicht mehr in deiner Gruppe. Lass dir den Einladungslink noch einmal schicken.', { ms: 0, action: { label: 'Verstanden', run: () => {} } });
     } catch (x) {
       wrong = errorText(x);
+    } finally {
+      busy = false;
     }
   }
 </script>
@@ -59,7 +64,7 @@
     <form onsubmit={save}>
       <label class="field"><span>Neues Passwort</span><input type="password" bind:value={password} required minlength="8" autocomplete="new-password" /><small class="hint">Mindestens 8 Zeichen</small></label>
       <p class="wrong" role="alert">{wrong}</p>
-      <button class="btn main wide">Speichern und anmelden</button>
+      <button class="btn main wide" disabled={busy}>Speichern und anmelden</button>
     </form>
     {#if wrong}<a class="link" href="/forgot-password">Einen neuen Link anfordern</a>{/if}
   {/if}

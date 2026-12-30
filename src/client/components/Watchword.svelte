@@ -1,33 +1,34 @@
 <script lang="ts">
+  import { api } from '../lib/api.ts';
   import { today } from '../lib/clock.svelte.ts';
+  import { keep, kept, WATCHWORDS } from '../lib/keep.ts';
+  import { object } from '../lib/sound.ts';
 
   /** "Die Losungen": both verses, unchanged, with the lines their terms ask for. */
   type Verses = [string, string, string, string];
-  const KEY = 'beroea.watchwords';
-  let days = $state.raw<Record<string, Verses>>(read());
+  const isVerses = (v: unknown): v is Verses => Array.isArray(v) && v.length === 4 && v.every((s) => typeof s === 'string');
+  const read = (v: unknown) => (object(v) ? v : {});
+  let days = $state.raw<Record<string, unknown>>(read(kept(WATCHWORDS)));
   let key = $derived(today().key);
-  let verses = $derived(days[key]);
+  let verses = $derived.by(() => {
+    const v = days[key];
+    return isVerses(v) ? v : null;
+  });
   let asked = '';
 
-  function read(): Record<string, Verses> {
-    try {
-      return JSON.parse(localStorage.getItem(KEY) ?? '{}');
-    } catch {
-      return {};
-    }
-  }
   $effect(() => {
     const month = key.slice(0, 7);
-    if (days[key] || asked === month) return;
+    if (verses || asked === month) return;
     asked = month;
-    fetch(`/api/watchwords/${month}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((r: { days: Record<string, Verses> } | null) => {
-        if (!r || !Object.keys(r.days).length) return;
-        days = r.days;
-        localStorage.setItem(KEY, JSON.stringify(days));
-      })
-      .catch(() => (asked = ''));
+    api<{ days?: unknown }>(`watchwords/${month}`).then(
+      (r) => {
+        const found = read(r.days);
+        if (!Object.keys(found).length) return;
+        days = found;
+        keep(WATCHWORDS, found);
+      },
+      () => (asked = ''),
+    );
   });
 </script>
 

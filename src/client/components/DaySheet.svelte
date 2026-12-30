@@ -28,11 +28,17 @@
     store.start({ day });
     setTimeout(() => navigate('/'), 60);
   }
+  let marked = false;
   function mark() {
+    // The second tap of a hasty one would take the mark back at once.
+    if (marked) return;
+    marked = true;
     const next = !on;
+    // The message outlives the sheet, so it must not ask it which reading it was.
+    const { id: which, title } = day;
     closeSheet();
-    store.tick(id, next);
-    if (next) toast(`${day.title} gelesen`, { action: { label: 'Rückgängig', run: () => store.tick(id, false) } });
+    store.tick(which, next);
+    if (next) toast(`${title} gelesen`, { action: { label: 'Rückgängig', run: () => store.tick(which, false) } });
   }
   const spoken = (key: string) => new Date(key + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
 </script>

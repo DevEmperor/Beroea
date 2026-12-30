@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onColor } from '../../shared/color.ts';
   import { pictureUrl } from '../../shared/types.ts';
+  import { firstLetter } from '../lib/format.ts';
 
   /** `live`: is reading right now. The first letter stands in until the picture is there, and without a connection. */
   let { name, color, picture = null, live = false, size = 38 }: { name: string; color: string; picture?: string | null; live?: boolean; size?: number } = $props();
-  let first = $derived([...name.trim()][0]?.toUpperCase() ?? '?');
+  let first = $derived(firstLetter(name));
   let missing = $state<string | null>(null);
 </script>
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.1 – 2026-12-30
+
+- **All months in the plan have the same size.** The frame of the chosen month lies inside its field now.
+- The name of the month and its arrows stand above the picture, so they stay where they are from one month to the next.
+- **Beröa withstands more.** A new check types nonsense into every field, taps wildly and twice, goes back and forth, and damages storage, connection and answers. What it found is fixed:
+  - Damaged data in the browser or a browser without storage no longer leads to an empty page. If something does go wrong, a text says so and offers to reload, and the rest of the app stays usable.
+  - Ticks made without a connection are kept in more cases, for example when the sign-in page of a public Wi-Fi answers instead of Beröa, and are sent as soon as Beröa is opened again.
+  - A double tap no longer hits what appears under the finger, and no longer goes back two pages.
+  - A very long text pasted into the search no longer freezes the page.
+  - Names and titles lose invisible characters, and very long ones stay readable.
+
 ## 1.4.0 – 2026-12-30
 
 - **Every month has a picture.** 24 scenes from what is read in that month, from the bow over the ark to the new Jerusalem. They are drawn on the device in your own colour, with small movements that rest when nobody is looking. "Heute" begins with the picture of the month.

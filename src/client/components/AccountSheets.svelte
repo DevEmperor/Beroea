@@ -15,6 +15,7 @@
   let busy = $state(false);
 
   async function send(path: string, body: unknown, done: () => void, method = 'POST') {
+    if (busy) return;
     busy = true;
     wrong = '';
     try {

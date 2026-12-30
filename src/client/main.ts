@@ -1,6 +1,7 @@
 import { mount } from 'svelte';
-import App from './App.svelte';
+import Root from './Root.svelte';
 import './app.css';
+import './lib/taps.ts';
 // Listens for the browser's offer to install from the first moment on.
 import './lib/push.svelte.ts';
 import { checkVersion } from './lib/update.svelte.ts';
@@ -21,7 +22,7 @@ addEventListener('vite:preloadError', (e) => {
   location.reload();
 });
 
-mount(App, { target: document.getElementById('app')! });
+mount(Root, { target: document.getElementById('app')! });
 
 if (import.meta.env.PROD) {
   // Connected pages hear of a new version from the live connection (lib/update). Every page also asks when

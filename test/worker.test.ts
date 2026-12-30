@@ -7,7 +7,7 @@ import { packDays, unpackDays } from '../src/shared/types.ts';
 import palettes from '../src/worker/icon-palettes.json';
 import { recolor } from '../src/worker/icons.ts';
 import { cleanJpeg } from '../src/worker/pictures.ts';
-import { cleanPrefs } from '../src/worker/state.ts';
+import { cleanPrefs, cut, tidy } from '../src/shared/clean.ts';
 import { b64url, hashPassword, localTime, randomId, str, unb64url, verifyPassword } from '../src/worker/util.ts';
 import { parseWatchwords, unzipXml } from '../src/worker/watchword.ts';
 import { allowedEndpoint, encrypt, vapidHeader } from '../src/worker/webpush.ts';
@@ -74,6 +74,22 @@ describe('settings', () => {
     expect('evil' in p).toBe(false);
     expect(cleanPrefs({ start: START + 5 }).start).toBe(START + 5);
     for (const start of [1, 2027, 1e9, 24324.5, '24330']) expect(cleanPrefs({ start } as never).start).toBe(START);
+  });
+});
+
+describe('names and titles', () => {
+  it('keep what people write', () => {
+    for (const s of ['Zoë', 'Łukasz', 'Hauskreis Mitte', "Rock ’n’ Roll & Co. <3", 'שָׁלוֹם', 'مرحبا', '日本語', '👨‍👩‍👧‍👦 Familie', '👩🏽‍🌾', '❤️‍🔥', '🇩🇪']) expect(tidy(s)).toBe(s);
+    expect(tidy('  zwei \n\t Zeilen ')).toBe('zwei Zeilen');
+  });
+  it('lose what cannot be seen', () => {
+    for (const s of ['\u200b\u200b\ufeff\u2060', '\u3164', '\u200d', '\u2066\u2069', '\ud83d', '\u0000', '\u00ad']) expect(tidy(s)).toBe('');
+    expect(tidy('\u202eabc\u200d')).toBe('abc');
+    expect(tidy('Z' + '\u0351'.repeat(40) + 'a')).toBe('Z' + '\u0351'.repeat(4) + 'a');
+  });
+  it('are never cut in the middle of a character', () => {
+    expect(cut('ab😀', 3)).toBe('ab');
+    expect(cut('ab😀', 4)).toBe('ab😀');
   });
 });
 

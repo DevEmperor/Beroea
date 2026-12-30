@@ -1,6 +1,7 @@
 <script lang="ts">
   import Mark from '../components/Mark.svelte';
   import { api, errorText } from '../lib/api.ts';
+  import { session } from '../lib/keep.ts';
   import { navigate } from '../lib/router.svelte.ts';
   import { store } from '../lib/store.svelte.ts';
   import { toast } from '../lib/toasts.svelte.ts';
@@ -14,8 +15,8 @@
   let busy = $state(false);
   let sent = $state(false);
   let shown = $state(false);
-  const invite = sessionStorage.getItem('beroea.invite') ?? undefined;
-  const group = sessionStorage.getItem('beroea.invite.name');
+  const invite = session.get('beroea.invite') ?? undefined;
+  const group = session.get('beroea.invite.name');
   // A message from the form before does not belong to this one.
   $effect(() => {
     void mode;
@@ -24,6 +25,7 @@
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
+    if (busy) return;
     busy = true;
     wrong = '';
     try {
@@ -34,8 +36,8 @@
       }
       if (mode === 'register') await api('auth/register', { body: { email, name, password, consent, invite, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } });
       else await api('auth/login', { body: { email, password, invite } });
-      sessionStorage.removeItem('beroea.invite');
-      sessionStorage.removeItem('beroea.invite.name');
+      session.set('beroea.invite', null);
+      session.set('beroea.invite.name', null);
       await store.refresh();
       navigate('/', { replace: true });
       if (mode === 'register') toast(`Wir haben einen Link zum Bestätigen an ${email.trim()} geschickt. Sieh auch im Spam-Ordner nach.`, { ms: 9000 });

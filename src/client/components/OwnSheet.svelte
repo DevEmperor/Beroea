@@ -1,5 +1,6 @@
 <script lang="ts">
   import Check from '@lucide/svelte/icons/check';
+  import { cut, tidy } from '../../shared/clean.ts';
   import { bookName, BOOKS } from '../../shared/plan.ts';
   import { closeSheet } from '../lib/router.svelte.ts';
   import { store } from '../lib/store.svelte.ts';
@@ -22,8 +23,9 @@
   }
   function pickOther(e: SubmitEvent) {
     e.preventDefault();
-    if (!title.trim()) return;
-    store.saveBook({ title: title.trim(), total: Math.min(1500, Math.max(1, Math.round(total) || 1)) });
+    const name = cut(tidy(title), 80);
+    if (!name) return void (title = '');
+    store.saveBook({ title: name, total: Math.min(1500, Math.max(1, Math.round(total) || 1)) });
     closeSheet();
   }
 </script>

@@ -25,7 +25,10 @@
     if (!m) closeSheet();
   });
 
+  let busy = false;
   async function run(method: string, message: string) {
+    if (busy) return;
+    busy = true;
     try {
       await api(`groups/${id}/members/${user}`, { method });
       closeSheet();
@@ -33,6 +36,8 @@
       await store.refresh();
     } catch (e) {
       toast(errorText(e));
+    } finally {
+      busy = false;
     }
   }
 </script>

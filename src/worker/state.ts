@@ -1,5 +1,6 @@
-import { BOOKS, DAYS, FIRST_START, LAST_START, MONTHS, planAt, readingSpan, WPM } from '../shared/plan.ts';
-import { DEFAULT_PREFS, LIMITS, packDays, type Group, type LiveMessage, type Member, type OwnBook, type Prefs, type QuizResult, type Reading, type Role, type State, type SyncRequest, type Tick } from '../shared/types.ts';
+import { cleanPrefs, cut, int, tidy } from '../shared/clean.ts';
+import { BOOKS, DAYS, planAt, readingSpan, WPM } from '../shared/plan.ts';
+import { LIMITS, packDays, type Group, type LiveMessage, type Member, type OwnBook, type QuizResult, type Reading, type Role, type State, type SyncRequest, type Tick } from '../shared/types.ts';
 import { COLOR_RE, publicMe, requireUser, type User } from './auth.ts';
 import { publish } from './channel.ts';
 import type { Env } from './env.ts';
@@ -79,33 +80,19 @@ export async function loadState(env: Env, user: User): Promise<State> {
   };
 }
 
-const int = (v: unknown, min: number, max: number): v is number => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
 const DATE_RE = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
-
-/** Only known settings with sensible values, whatever was sent. */
-export function cleanPrefs(v: Partial<Prefs> | null | undefined): Prefs {
-  const p = { ...DEFAULT_PREFS };
-  if (!v || typeof v !== 'object') return p;
-  if (v.tool === 'bibleserver' || v.tool === 'youversion' || v.tool === 'own') p.tool = v.tool;
-  if (typeof v.bibleserver === 'string' && /^[\p{L}0-9]{2,8}$/u.test(v.bibleserver)) p.bibleserver = v.bibleserver;
-  if (typeof v.youversion === 'string' && /^\d{1,6}$/.test(v.youversion)) p.youversion = v.youversion;
-  for (const k of ['watchword', 'videos', 'quiz'] as const) if (typeof v[k] === 'boolean') p[k] = v[k];
-  if (int(v.start, FIRST_START, LAST_START)) p.start = v.start;
-  if (int(v.startMonth, 0, MONTHS.length - 1)) p.startMonth = v.startMonth;
-  if (int(v.seenMonth, -1, MONTHS.length)) p.seenMonth = v.seenMonth;
-  if (Array.isArray(v.hints)) p.hints = [...new Set(v.hints.filter((h) => typeof h === 'string' && /^[a-z-]{1,30}$/.test(h)))].slice(0, 30);
-  return p;
-}
 
 function cleanOwn(o: unknown, now: number): OwnBook | null {
   if (!o || typeof o !== 'object') return null;
   const b = o as OwnBook;
-  if (typeof b.id !== 'string' || !/^[A-Za-z0-9-]{6,40}$/.test(b.id) || typeof b.title !== 'string' || !b.title.trim()) return null;
+  if (typeof b.id !== 'string' || !/^[A-Za-z0-9-]{6,40}$/.test(b.id) || typeof b.title !== 'string') return null;
+  const title = cut(tidy(b.title), 80);
+  if (!title) return null;
   if (!int(b.total, 1, 1500) || !int(b.read, 0, b.total) || !int(b.at, 1, 1e14)) return null;
   if (b.book !== null && !int(b.book, 0, BOOKS.length - 1)) return null;
   return {
     id: b.id,
-    title: b.title.trim().slice(0, 80),
+    title,
     book: b.book,
     total: b.total,
     read: b.read,

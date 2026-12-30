@@ -43,7 +43,7 @@
   let own = $derived.by(() => {
     if (!book || book.read >= book.total) return null;
     const n = book.read + 1;
-    if (book.book === null) return { label: book.title, sub: `Kapitel ${n} von ${book.total}`, url: null, minutes: 10, chapters: [] as number[] };
+    if (book.book === null || n > BOOKS[book.book].words.length) return { label: book.title, sub: `Kapitel ${n} von ${book.total}`, url: null, minutes: 10, chapters: [] as number[] };
     const b = BOOKS[book.book];
     const chapter = b.start + n - 1;
     return { label: `${b.name} ${n}`, sub: `Dein eigenes Lesen, Kapitel ${n} von ${book.total}`, url: chapterUrl(store.prefs, chapter), minutes: Math.max(1, Math.round(b.words[n - 1] / 200)), chapters: [chapter] };
@@ -56,14 +56,22 @@
     seen = store.prefs.tool === 'own' ? [] : [d.chapters[0]];
     store.start({ day: d });
   }
+  function beginOwn(what: NonNullable<typeof own>) {
+    seen = what.chapters;
+    store.start(what);
+  }
   function finish(d: PlanDay) {
     store.tick(d.id, true);
     ahead = false;
     toast(`${d.title} gelesen`, { action: { label: 'Rückgängig', run: () => store.tick(d.id, false) } });
   }
+  let countedAt = 0;
   function finishOwn() {
     const b = store.book;
     if (!b) return store.stop();
+    // Nobody reads a chapter in a second: that was a double tap.
+    if (performance.now() - countedAt < 1000 && countedAt) return;
+    countedAt = performance.now();
     const label = own?.label ?? b.title;
     store.stepBook(b, 1);
     if (store.book && store.book.read >= store.book.total) toast(`${b.title} ist ganz durch`);
@@ -79,7 +87,7 @@
   {#snippet picture()}<Scene {month} at={beside.current ? 0.7 : 0.5} onshow={(p) => (cover.tone = p.top)} />{/snippet}
   {#if reading}
     <p class="state">{since < 1 ? 'Du hast gerade angefangen' : `Du liest seit ${since === 1 ? 'einer Minute' : `${since} Minuten`}`}</p>
-    <h1>{@render ref(reading.label)}</h1>
+    <h1 class={{ long: reading.day === null && reading.label.length > 32 }}>{@render ref(reading.label)}</h1>
     <p class="soft">
       {store.me?.quiet || !store.me?.share ? 'Du liest still, deine Gruppe sieht es nicht' : store.mates.length ? 'Deine Gruppe sieht das, auch wenn du dein Smartphone weglegst' : `Etwa ${minutes(reading.minutes)}`}
     </p>
@@ -135,10 +143,10 @@
     </div>
   {:else if own}
     <p class="soft">{t.label}, freie Zeit</p>
-    <h1>{own.label}</h1>
+    <h1 class={{ long: own.label.length > 32 }}>{own.label}</h1>
     <p class="soft">{own.sub}</p>
     <div class="acts">
-      {#if own.url}<a class="btn main" {...bibleLink(own.url)} onclick={() => setTimeout(() => ((seen = own!.chapters), store.start(own!)), 60)}><BookOpen />Jetzt lesen</a>
+      {#if own.url}<a class="btn main" {...bibleLink(own.url)} onclick={() => setTimeout(beginOwn, 60, own)}><BookOpen />Jetzt lesen</a>
       {:else}<button class="btn main" onclick={() => store.start(own!)}><BookOpen />Jetzt lesen</button>{/if}
       <button class="btn" onclick={finishOwn}><Check />Gelesen</button>
     </div>
@@ -163,6 +171,14 @@
     font-stretch: 80%;
     margin: 5px 0 11px;
     overflow-wrap: break-word;
+  }
+  /* A title of one's own may have up to 80 letters. */
+  h1.long {
+    font-size: clamp(27px, 7.4vw, 44px);
+    line-height: 1.08;
+  }
+  h1.long :global(.nb) {
+    white-space: normal;
   }
   .state {
     font-weight: 620;

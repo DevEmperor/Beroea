@@ -142,7 +142,8 @@
     color: #fff;
     font-weight: 660;
   }
-  /* Only a ring, above the fields but below their names: it must never cover one on its way. */
+  /* Only a ring, above the fields but below their names: it must never cover one on its way. It lies inside
+     the field, so the chosen month is no larger than the others. The light line sets it off from a picture. */
   .frame {
     position: absolute;
     z-index: 1;
@@ -150,8 +151,8 @@
     left: 0;
     border-radius: 13px;
     box-shadow:
-      0 0 0 2px var(--paper),
-      0 0 0 4.5px var(--accent-text);
+      inset 0 0 0 3px var(--accent-text),
+      inset 0 0 0 4.5px var(--paper);
     pointer-events: none;
   }
   .frame.glides {

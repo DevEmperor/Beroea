@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bibleLink, chapterUrl, videoFor } from '../src/client/lib/bible.ts';
 import { arrange, lift, wayUp } from '../src/client/lib/climb.ts';
-import { duration, list } from '../src/client/lib/format.ts';
+import { duration, firstLetter, list } from '../src/client/lib/format.ts';
 import { completes, contents } from '../src/client/lib/progress.ts';
 import { searchPlan } from '../src/client/lib/search.ts';
 import { boards, lengthOf, PARTS, VOLUMES } from '../src/client/lib/shelf.ts';
@@ -99,6 +99,12 @@ describe('search', () => {
   });
   it('finds nothing for anything else', () => {
     for (const q of ['', '  ', 'xyz', '12', '?']) expect(searchPlan(q), q).toMatchObject({ books: [], days: [] });
+    for (const [name, first] of [['miriam', 'M'], [' ödön', 'Ö'], ['👨‍👩‍👧‍👦 Familie', '👨‍👩‍👧‍👦'], ['', '?']]) expect(firstLetter(name)).toBe(first);
+    // A pasted text with very many spaces once made the page stand still.
+    const from = performance.now();
+    for (const q of ['1' + ' '.repeat(3000) + '1a2b', ' '.repeat(50_000) + 'x', 'Lorem ipsum 12,3 dolor. '.repeat(4000), '.'.repeat(5000), '1 . '.repeat(3000)]) searchPlan(q);
+    expect(performance.now() - from).toBeLessThan(200);
+    expect(days('  römer \n   8 ')).toEqual(days('Römer 8'));
   });
 });
 

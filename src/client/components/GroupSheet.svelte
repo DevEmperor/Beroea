@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tidy } from '../../shared/clean.ts';
   import { api, errorText } from '../lib/api.ts';
   import { closeSheet } from '../lib/router.svelte.ts';
   import { store } from '../lib/store.svelte.ts';
@@ -15,7 +16,10 @@
     if (!group) closeSheet();
   });
 
+  let busy = false;
   async function run(path: string, opts: { method?: string; body?: unknown }, message: string, close = true) {
+    if (busy) return;
+    busy = true;
     try {
       await api(`groups/${id}${path}`, opts);
       if (close) closeSheet();
@@ -23,21 +27,23 @@
       await store.refresh();
     } catch (e) {
       toast(errorText(e));
+    } finally {
+      busy = false;
     }
+  }
+  function rename(e: SubmitEvent) {
+    e.preventDefault();
+    if (!tidy(name)) return void (name = group?.name ?? '');
+    if (tidy(name) !== group?.name) void run('', { method: 'PATCH', body: { name } }, 'Der neue Name ist gespeichert', false);
   }
 </script>
 
 {#if group}
   <Sheet title={group.name}>
     {#if owner}
-      <form
-        onsubmit={(e) => {
-          e.preventDefault();
-          if (name.trim() && name.trim() !== group.name) void run('', { method: 'PATCH', body: { name } }, 'Der neue Name ist gespeichert', false);
-        }}
-      >
+      <form onsubmit={rename}>
         <label class="field"><span>Name der Gruppe</span><input type="text" bind:value={name} maxlength="60" required autocomplete="off" /></label>
-        {#if name.trim() && name.trim() !== group.name}<button class="btn main tight">Namen speichern</button>{/if}
+        {#if tidy(name) && tidy(name) !== group.name}<button class="btn main tight">Namen speichern</button>{/if}
       </form>
       <button class="set" onclick={() => run('/invite', { method: 'POST' }, 'Der alte Einladungslink gilt nicht mehr', false)}>
         <span>Neuen Einladungslink erzeugen<small>Danach kann mit dem alten Link niemand mehr beitreten</small></span>

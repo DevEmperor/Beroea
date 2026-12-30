@@ -4,6 +4,7 @@
   import Mark from '../components/Mark.svelte';
   import { api, errorText } from '../lib/api.ts';
   import { list } from '../lib/format.ts';
+  import { session } from '../lib/keep.ts';
   import { navigate } from '../lib/router.svelte.ts';
   import { store } from '../lib/store.svelte.ts';
   import { toast } from '../lib/toasts.svelte.ts';
@@ -18,23 +19,27 @@
 
   onMount(async () => {
     try {
-      info = await api(`invites/${encodeURIComponent(code)}`);
-      sessionStorage.setItem('beroea.invite', code);
-      sessionStorage.setItem('beroea.invite.name', info!.name);
+      const r = await api<NonNullable<typeof info>>(`invites/${encodeURIComponent(code)}`);
+      if (typeof r.name !== 'string' || !Array.isArray(r.people)) throw new Error('Not an invitation');
+      info = r;
+      session.set('beroea.invite', code);
+      session.set('beroea.invite.name', r.name);
     } catch (e) {
       wrong = errorText(e);
     }
   });
   async function join() {
+    if (busy) return;
     busy = true;
+    const name = info!.name;
     try {
       const r = await api<{ group: string }>(`invites/${encodeURIComponent(code)}`, { method: 'POST' });
-      sessionStorage.setItem('beroea.group', r.group);
-      sessionStorage.removeItem('beroea.invite');
-      sessionStorage.removeItem('beroea.invite.name');
+      session.set('beroea.group', r.group);
+      session.set('beroea.invite', null);
+      session.set('beroea.invite.name', null);
       await store.refresh();
       navigate('/group', { replace: true });
-      toast(`Du bist jetzt in ${info!.name}`);
+      toast(`Du bist jetzt in ${name}`);
     } catch (e) {
       wrong = errorText(e);
       busy = false;

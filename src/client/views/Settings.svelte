@@ -2,6 +2,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Heart from '@lucide/svelte/icons/heart';
   import { onMount } from 'svelte';
+  import { tidy } from '../../shared/clean.ts';
   import { DAYS, MONTHS } from '../../shared/plan.ts';
   import type { Prefs } from '../../shared/types.ts';
   import Avatar from '../components/Avatar.svelte';
@@ -29,6 +30,13 @@
   let name = $state(store.me!.name);
 
   const set = (c: Parameters<typeof store.setMe>[0]) => store.setMe(c).catch((e) => toast(errorText(e)));
+  /** The field shows afterwards what was saved. An empty name brings back the one before. */
+  async function rename() {
+    const typed = name;
+    const clean = tidy(typed);
+    if (clean && clean !== me.name) await set({ name: clean });
+    if (store.me && name === typed) name = store.me.name;
+  }
   function pickTool(tool: Prefs['tool']) {
     store.setPrefs({ tool, hints: [...new Set([...prefs.hints, 'tool'])] });
   }
@@ -100,7 +108,7 @@
         </div>
         <label class="field">
           <span>Name</span>
-          <input type="text" bind:value={name} maxlength="40" autocomplete="given-name" onchange={() => (name.trim() ? name.trim() !== me.name && set({ name }) : (name = me.name))} />
+          <input type="text" bind:value={name} maxlength="40" autocomplete="given-name" onchange={rename} />
         </label>
         <p class="lab">Deine Farbe</p>
         <Swatches value={me.color} change={(color) => set({ color })} />

@@ -1,5 +1,7 @@
 import { accentVars, DEFAULT_COLOR, iconPath } from '../../shared/color.ts';
 import { toneVars } from '../../shared/tones.ts';
+import { DEVICE, keep, kept } from './keep.ts';
+import { isColor, object } from './sound.ts';
 
 /** Settings that belong to this device, not to the account. */
 interface Device {
@@ -12,14 +14,15 @@ interface Device {
   recent: string[];
 }
 
-const KEY = 'beroea.device';
-const FRESH: Device = { theme: 'auto', motion: null, installAway: false, recent: [] };
 const read = (): Device => {
-  try {
-    return { ...FRESH, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
-  } catch {
-    return { ...FRESH };
-  }
+  const v = kept(DEVICE);
+  const d = object(v) ? v : {};
+  return {
+    theme: d.theme === 'light' || d.theme === 'dark' ? d.theme : 'auto',
+    motion: typeof d.motion === 'boolean' ? d.motion : null,
+    installAway: d.installAway === true,
+    recent: Array.isArray(d.recent) ? d.recent.filter(isColor).slice(0, 7) : [],
+  };
 };
 
 export const device = $state<Device>(read());
@@ -76,11 +79,7 @@ export function setAccent(color: string) {
 
 export function setDevice(change: Partial<Device>) {
   Object.assign(device, change);
-  try {
-    localStorage.setItem(KEY, JSON.stringify(device));
-  } catch {
-    // Private window without storage: the setting lasts until the page is closed.
-  }
+  keep(DEVICE, device);
   apply();
 }
 

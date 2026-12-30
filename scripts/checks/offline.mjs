@@ -10,7 +10,7 @@ const { cookie } = await signIn(3);
 const b = await browser('offline', { cookie, now: '2027-02-09T06:40' });
 await b.size(390, 844);
 await b.go('/', 1800);
-const cached = await b.evaluate(`(async () => { await navigator.serviceWorker.ready; for (const k of await caches.keys()) if (k.startsWith('beroea-')) return (await (await caches.open(k)).keys()).length; return 0; })()`);
+const cached = await b.evaluate(`(async () => { if (!(await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(r, 8000))]))) throw new Error('No service worker. Is BASE the built app?'); for (const k of await caches.keys()) if (k.startsWith('beroea-')) return (await (await caches.open(k)).keys()).length; return 0; })()`);
 check('service worker installed, files kept', cached > 10, `${cached} files`);
 
 // Speed of a second visit, straight from what is kept.

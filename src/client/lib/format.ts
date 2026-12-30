@@ -5,7 +5,14 @@ export const list = (items: string[]): string => (items.length < 2 ? (items[0] ?
 
 const WORDS = ['keine', 'eine', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf'];
 export const word = (n: number): string => WORDS[n] ?? String(n);
-export const capital = (s: string): string => s[0].toUpperCase() + s.slice(1);
+export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** What stands for a person without a picture. An emoji of several parts, such as a family, stays whole. */
+export function firstLetter(name: string): string {
+  const s = name.trim();
+  const whole = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('de').segment(s).containing(0)?.segment : [...s][0];
+  return whole?.toUpperCase() ?? '?';
+}
 
 export const minutes = (n: number): string => (n === 1 ? 'eine Minute' : `${n} Minuten`);
 

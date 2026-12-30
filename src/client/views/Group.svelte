@@ -14,12 +14,13 @@
   import { errorText } from '../lib/api.ts';
   import { clock, today } from '../lib/clock.svelte.ts';
   import { capital, list, when, word } from '../lib/format.ts';
+  import { session } from '../lib/keep.ts';
   import { openSheet } from '../lib/router.svelte.ts';
   import { monthLabel, monthName } from '../lib/schedule.svelte.ts';
   import { readingOf, store, todayOf } from '../lib/store.svelte.ts';
   import { toast } from '../lib/toasts.svelte.ts';
 
-  let picked = $state(sessionStorage.getItem('beroea.group') ?? '');
+  let picked = $state(session.get('beroea.group') ?? '');
   let group = $derived(store.groups.find((g) => g.id === picked) ?? store.groups[0]);
   let me = $derived(store.me!);
   let day = $derived(today().day);
@@ -78,11 +79,11 @@
 {:else}
   <Climb people={climbers} today={due} pick={(id) => openSheet({ kind: 'member', group: group.id, user: id })}>
     <div class="head">
-      <h1 tabindex="-1">{group.name}</h1>
+      <h1 tabindex="-1" class={{ long: group.name.length > 32 }}>{group.name}</h1>
       <button class="icon end" aria-label="Gruppe verwalten" onclick={() => openSheet({ kind: 'group', group: group.id })}><Pencil /></button>
     </div>
     {#if store.groups.length > 1}
-      <div class="switch"><Segmented label="Gruppe" options={store.groups.map((g) => [g.id, g.name])} value={group.id} change={(id) => ((picked = id), sessionStorage.setItem('beroea.group', id))} /></div>
+      <div class="switch"><Segmented label="Gruppe" options={store.groups.map((g) => [g.id, g.name])} value={group.id} change={(id) => ((picked = id), session.set('beroea.group', id))} /></div>
     {/if}
     <p class="lead">{summary || `Der Weg durch den ${monthName(inPlan(today().month))} hat 15 Lesungen`}</p>
   </Climb>
@@ -152,6 +153,10 @@
     font-size: clamp(38px, 10.5vw, 58px);
     line-height: 1;
   }
+  .head h1.long {
+    font-size: clamp(26px, 7vw, 40px);
+    line-height: 1.08;
+  }
   .head .icon {
     margin-inline-start: 2px;
   }
@@ -185,6 +190,12 @@
   }
   .switch :global(.seg) {
     max-width: none;
+  }
+  /* So that the next group can always be seen beside a long name. */
+  .switch :global(.seg button) {
+    max-width: min(58vw, 260px);
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   h1 {
     overflow-wrap: anywhere;

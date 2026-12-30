@@ -1,5 +1,6 @@
 import { api } from './api.ts';
 import { iconIsStale } from './device.svelte.ts';
+import { session } from './keep.ts';
 import { openSheet } from './router.svelte.ts';
 import { store } from './store.svelte.ts';
 
@@ -26,14 +27,15 @@ export async function checkPush() {
   const sub = await reg.pushManager.getSubscription();
   push.status = sub && Notification.permission === 'granted' ? 'on' : 'off';
   // The server may have dropped it, or another account used this browser.
-  if (sub && store.me && push.status === 'on' && sessionStorage.getItem('beroea.push') !== store.me.id) {
-    await api('push', { body: sub.toJSON() }).then(() => sessionStorage.setItem('beroea.push', store.me!.id), () => {});
+  const id = store.me?.id;
+  if (sub && id && push.status === 'on' && session.get('beroea.push') !== id) {
+    await api('push', { body: sub.toJSON() }).then(() => session.set('beroea.push', id), () => {});
   }
 }
 
 /** With a new password the server forgets all devices. This one stays signed in, so it registers again. */
 export async function renewPush() {
-  sessionStorage.removeItem('beroea.push');
+  session.set('beroea.push', null);
   await checkPush();
 }
 

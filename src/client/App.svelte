@@ -15,6 +15,7 @@
   import InviteSheet from './components/InviteSheet.svelte';
   import Mark from './components/Mark.svelte';
   import BookFeast from './components/BookFeast.svelte';
+  import Broken from './components/Broken.svelte';
   import BookSheet from './components/BookSheet.svelte';
   import Feast from './components/Feast.svelte';
   import MemberSheet from './components/MemberSheet.svelte';
@@ -27,9 +28,9 @@
   import { setEdge } from './lib/device.svelte.ts';
   import { checkPush } from './lib/push.svelte.ts';
   import { prepareQuiz } from './lib/quiz.ts';
-  import { match, navigate, openSheet, route } from './lib/router.svelte.ts';
+  import { closeSheet, match, navigate, openSheet, route } from './lib/router.svelte.ts';
   import { openBefore, openThisMonth, store } from './lib/store.svelte.ts';
-  import { clearToasts } from './lib/toasts.svelte.ts';
+  import { clearToasts, toast } from './lib/toasts.svelte.ts';
   import Auth from './views/Auth.svelte';
   import Group from './views/Group.svelte';
   import Invite from './views/Invite.svelte';
@@ -125,6 +126,13 @@
     });
   });
 
+  /** A sheet that cannot be drawn goes away again, the page below it stays. */
+  function sheetFailed(e: unknown) {
+    console.error(e);
+    closeSheet();
+    toast('Das ließ sich nicht öffnen. Lade Beröa neu, wenn es wieder passiert.');
+  }
+
   // On a page with a large picture the header lies on it. It gets a ground of its own as soon as the page is
   // scrolled: the darkest tone while the picture is still behind it, afterwards the ground of the page.
   let y = $state(0);
@@ -153,7 +161,7 @@
 <svelte:window bind:scrollY={y} />
 
 {#if store.phase === 'loading'}
-  <div class="wait" aria-label="Beröa wird geladen"></div>
+  <div class="wait"><p class="soft">Beröa wird geladen</p></div>
 {:else if inside && !open}
   <div class="app">
     <nav bind:this={bar} bind:clientWidth={size.w} bind:clientHeight={size.h} aria-label="Hauptmenü">
@@ -171,11 +179,14 @@
       </div>
     </div>
     <main>
-      {#if route.path === '/plan'}<Plan />
-      {:else if route.path === '/group'}<Group />
-      {:else if route.path === '/review'}<Review />
-      {:else if route.path === '/settings'}<SettingsView />
-      {:else}<Today />{/if}
+      <svelte:boundary onerror={(e) => console.error(e)}>
+        {#if route.path === '/plan'}<Plan />
+        {:else if route.path === '/group'}<Group />
+        {:else if route.path === '/review'}<Review />
+        {:else if route.path === '/settings'}<SettingsView />
+        {:else}<Today />{/if}
+        {#snippet failed(_, reset)}<Broken {reset} />{/snippet}
+      </svelte:boundary>
     </main>
   </div>
 {:else}
@@ -195,26 +206,43 @@
 {#if store.phase === 'ready' && route.sheet}
   {const s = $derived(route.sheet)}
   {#key JSON.stringify(s)}
-    {#if s.kind === 'day'}<DaySheet id={s.day} />
-    {:else if s.kind === 'book'}<BookSheet book={s.book} />
-    {:else if s.kind === 'feast'}<Feast month={s.month} books={s.books} all={s.all} />
-    {:else if s.kind === 'own'}<OwnSheet />
-    {:else if s.kind === 'invite'}<InviteSheet id={s.group} />
-    {:else if s.kind === 'new-group'}<NewGroupSheet />
-    {:else if s.kind === 'group'}<GroupSheet id={s.group} />
-    {:else if s.kind === 'member'}<MemberSheet id={s.group} user={s.user} />
-    {:else if s.kind === 'install'}<InstallSheet />
-    {:else if s.kind === 'color'}<ColorSheet />
-    {:else if s.kind === 'picture'}<PictureSheet />
-    {:else}<AccountSheets kind={s.kind} />{/if}
+    <svelte:boundary onerror={sheetFailed}>
+      {#if s.kind === 'day'}<DaySheet id={s.day} />
+      {:else if s.kind === 'book'}<BookSheet book={s.book} />
+      {:else if s.kind === 'feast'}<Feast month={s.month} books={s.books} all={s.all} />
+      {:else if s.kind === 'own'}<OwnSheet />
+      {:else if s.kind === 'invite'}<InviteSheet id={s.group} />
+      {:else if s.kind === 'new-group'}<NewGroupSheet />
+      {:else if s.kind === 'group'}<GroupSheet id={s.group} />
+      {:else if s.kind === 'member'}<MemberSheet id={s.group} user={s.user} />
+      {:else if s.kind === 'install'}<InstallSheet />
+      {:else if s.kind === 'color'}<ColorSheet />
+      {:else if s.kind === 'picture'}<PictureSheet />
+      {:else}<AccountSheets kind={s.kind} />{/if}
+    </svelte:boundary>
   {/key}
 {/if}
-{#if store.phase === 'ready'}<BookFeast />{/if}
+{#if store.phase === 'ready'}<svelte:boundary onerror={(e) => console.error(e)}><BookFeast /></svelte:boundary>{/if}
 <Toasts />
 
 <style>
   .wait {
+    display: grid;
+    place-items: center;
     min-height: 100dvh;
+  }
+  /* Usually it is over before anybody could read this. */
+  .wait p {
+    visibility: hidden;
+    animation-name: late;
+    animation-delay: 2.5s;
+    animation-duration: 1ms;
+    animation-fill-mode: forwards;
+  }
+  @keyframes late {
+    to {
+      visibility: visible;
+    }
   }
   .app {
     display: grid;

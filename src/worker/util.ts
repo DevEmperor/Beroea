@@ -1,3 +1,5 @@
+import { tidy } from '../shared/clean.ts';
+
 export class HttpError extends Error {
   constructor(
     public status: number,
@@ -63,11 +65,10 @@ export async function readJson<T = Record<string, unknown>>(req: Request, maxByt
   }
 }
 
-/** A trimmed text of the given length without control characters. */
+/** A trimmed text of the given length without control characters and invisible ones. */
 export function str(v: unknown, field: string, min = 1, max = 200): string {
   if (typeof v !== 'string') throw new HttpError(400, 'invalid', `${field} missing`);
-  // eslint-disable-next-line no-control-regex
-  const s = v.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, '').trim();
+  const s = tidy(v);
   if (s.length < min || s.length > max) throw new HttpError(400, 'invalid', `${field} length`);
   return s;
 }

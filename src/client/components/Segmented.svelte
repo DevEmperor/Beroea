@@ -1,4 +1,6 @@
 <script lang="ts" generics="T extends string | number">
+  import { motion } from '../lib/device.svelte.ts';
+
   /** A few choices side by side. The light slides to the chosen one, its front edge first. */
   let { options, value, change, label }: { options: [T, string][]; value: T; change: (v: T) => void; label: string } = $props();
   let box: HTMLDivElement;
@@ -17,6 +19,9 @@
     forward = next.left > before;
     before = next.left;
     pill = next;
+    // Many groups are wider than the screen: the chosen one comes into view.
+    const around = box.parentElement;
+    if (around && around.scrollWidth > around.clientWidth + 1) around.scrollTo({ left: next.left - 40, behavior: motion() ? 'smooth' : 'auto' });
   });
 </script>
 

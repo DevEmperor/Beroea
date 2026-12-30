@@ -34,7 +34,10 @@ function booksFor(name: string): number[] {
  * "r" → the books that begin so, to choose from. As soon as only one is left ("röm"), or a chapter is named
  * ("kor 13"), the readings that contain it.
  */
-export function searchPlan(query: string): { books: number[]; days: PlanDay[] } {
+export function searchPlan(typed: string): { books: number[]; days: PlanDay[] } {
+  // Only single spaces and no more than a reference needs: with thousands of spaces the expression below would
+  // try so many ways to divide them that the page stands still.
+  const query = typed.replace(/\s+/g, ' ').trim().slice(0, 60);
   const m = /^\s*(\d?\s*\.?\s*[^\d]*?)\s*(\d+)?\s*(?:[,:.-].*)?$/.exec(query);
   // "1" is the beginning of "1. Mose", not a chapter.
   const named = /\p{L}/u.test(m?.[1] ?? '');

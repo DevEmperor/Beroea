@@ -6,7 +6,8 @@
   let wrong = $state('');
   function open(e: SubmitEvent) {
     e.preventDefault();
-    const code = /([A-Za-z0-9]{16,32})\/?\s*$/.exec(text)?.[1];
+    // Often the whole message is pasted, or the link has got something added on its way. The code alone will do too.
+    const code = (/\/(?:invite|einladung)\/([A-Za-z0-9]{16,32})\b/.exec(text) ?? /^([A-Za-z0-9]{16,32})$/.exec(text.trim()))?.[1];
     if (!code) return void (wrong = 'Das ist kein Einladungslink');
     wrong = '';
     navigate(`/invite/${code}`);

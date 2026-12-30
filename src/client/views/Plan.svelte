@@ -20,7 +20,7 @@
   import { openBefore, openThisMonth, store } from '../lib/store.svelte.ts';
 
   let t = $derived(today());
-  const clamp = (n: number) => Math.min(23, Math.max(0, n));
+  const clamp = (n: number) => Math.min(23, Math.max(0, Math.trunc(n)));
   // "/plan?month=5" comes from the overview on "Heute".
   const asked = route.search.get('month');
   let picked = $state(clamp(asked === null ? today().month : Number(asked) || 0));
@@ -120,9 +120,6 @@
       <a class="link" href="/plan/print"><Printer />Plan zum Ausdrucken</a>
     </div>
     <section class="card month" bind:this={sheet}>
-      <div class={['banner', { shown: pictured }]}>
-        <div>{#if pictured || about}<div class="pic"><Scene month={framed} onshow={(p) => (about = p.scene)} />{#if about}<p data-ground="--t0">{about.text}, {about.ref}</p>{/if}</div>{/if}</div>
-      </div>
       <header>
         <h2 class="turn">
           {#key picked}<span in:fly={come()} out:fly={leave()}>{monthLabel(planStart() + picked)}<small>{MONTHS[picked].theme}</small><small class="mini">{read} von 15</small></span>{/key}
@@ -133,6 +130,10 @@
           <button class="icon" aria-label="Monat vor" disabled={picked === 23} onclick={() => show(picked + 1)}><ChevronRight /></button>
         </span>
       </header>
+      <!-- Below the buttons: they must not move away while someone taps through the months. -->
+      <div class={['banner', { shown: pictured }]}>
+        <div>{#if pictured || about}<div class="pic"><Scene month={framed} onshow={(p) => (about = p.scene)} />{#if about}<p data-ground="--t0">{about.text}, {about.ref}</p>{/if}</div>{/if}</div>
+      </div>
       <div class="turn">
         {#key picked}
           <ul in:fly={come()} out:fly={leave()}>{#each daysOf(picked) as d (d.id)}<DayRow day={d} />{/each}</ul>
@@ -213,7 +214,7 @@
   .all .link {
     margin: 0 0 18px;
   }
-  /* The picture opens above the readings and closes again for a month that has none yet. */
+  /* The picture opens between the name of the month and its readings and closes again for a month without one. */
   .banner {
     display: grid;
     grid-template-rows: 0fr;

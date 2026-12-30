@@ -49,6 +49,24 @@ export const onNavigate = (t: typeof transition) => (transition = t);
 
 const scrolls = new Map<string, number>();
 
+/** Writes the history. Browsers refuse that after very many changes in a short time (Safari with an error). */
+function write(how: 'pushState' | 'replaceState', state: unknown, to?: string): boolean {
+  try {
+    history[how](state, '', to);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A step back is under way: the browser takes it a moment later. A second one now would leave the page. */
+let leaving: ReturnType<typeof setTimeout> | undefined;
+function stepBack() {
+  if (leaving) return;
+  leaving = setTimeout(() => (leaving = undefined), 600);
+  history.back();
+}
+
 export function navigate(to: string, opts: { replace?: boolean } = {}) {
   if (to === location.pathname + location.search + location.hash && !route.sheet) {
     scrollTo({ top: 0, behavior: 'smooth' });
@@ -57,8 +75,7 @@ export function navigate(to: string, opts: { replace?: boolean } = {}) {
   const from = location.pathname;
   scrolls.set(from, scrollY);
   // A page opened from a sheet takes the sheet's place in the history.
-  if (opts.replace || route.sheet) history.replaceState({ internal: true }, '', to);
-  else history.pushState({ internal: true }, '', to);
+  if (!write(opts.replace || route.sheet ? 'replaceState' : 'pushState', { internal: true }, to)) return location.assign(to);
   transition(from, location.pathname, () => {
     read();
     if (!opts.replace) scrollTo(0, 0);
@@ -67,25 +84,26 @@ export function navigate(to: string, opts: { replace?: boolean } = {}) {
 
 /** Go back within the app, or to `fallback` when the page was opened directly. */
 export function back(fallback = '/') {
-  if (history.state?.internal) history.back();
+  if (history.state?.internal) stepBack();
   else navigate(fallback, { replace: true });
 }
 
 export function openSheet(sheet: Sheet) {
   const state = { ...history.state, internal: true, sheet: $state.snapshot(sheet) };
-  // From one sheet to the next: the new one replaces the old one.
-  if (route.sheet) history.replaceState(state, '');
-  else history.pushState(state, '');
+  // From one sheet to the next: the new one replaces the old one. Without an entry it opens all the same.
+  write(route.sheet ? 'replaceState' : 'pushState', state);
   route.sheet = sheet;
 }
 
 export function closeSheet() {
   if (!route.sheet) return;
-  if (history.state?.sheet) history.back();
+  if (history.state?.sheet) stepBack();
   else route.sheet = null;
 }
 
 addEventListener('popstate', () => {
+  clearTimeout(leaving);
+  leaving = undefined;
   const from = route.path;
   if (from === location.pathname) return read();
   transition(from, location.pathname, () => {

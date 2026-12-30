@@ -21,9 +21,29 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Beröa</title>
+    <style>
+      /* Only when nothing has appeared after a while: a very slow connection, or a browser that is too old. */
+      #late {
+        max-width: 30rem;
+        margin: 0 auto;
+        padding: 18vh 22px 0;
+        visibility: hidden;
+        animation: late 0s 12s forwards;
+      }
+      #app:not(:empty) ~ #late {
+        display: none;
+      }
+      @keyframes late {
+        to {
+          visibility: visible;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>
+    <noscript><p style="max-width: 30rem; margin: 0 auto; padding: 18vh 22px 0">Beröa braucht JavaScript. Schalte es in den Einstellungen deines Browsers ein und lade die Seite neu.</p></noscript>
+    <p id="late">Beröa lädt ungewöhnlich lange. <a href="/">Lade die Seite neu</a>. Wenn das nicht hilft, ist vielleicht dein Browser zu alt.</p>
     <script type="module" src="/src/client/main.ts"></script>
   </body>
 </html>
