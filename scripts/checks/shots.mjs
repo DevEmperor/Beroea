@@ -45,7 +45,7 @@ await b.size(1200, 630, false);
 await b.go('/', 1500);
 await b.evaluate(`(() => {
   const s = document.createElement('style');
-  s.textContent = 'main > .first { zoom: 1.2 } .cover { min-height: 525px !important; border-radius: 0 !important } .cover .words { align-self: end } header .btn, .acts, .lead, .start { display: none !important }';
+  s.textContent = 'body { zoom: 1 !important } main > .first { zoom: 1.2 } .cover { min-height: 525px !important; border-radius: 0 !important } .cover .words { align-self: end } header .btn, .acts, .lead, .start { display: none !important }';
   document.head.append(s);
 })()`);
 await sleep(500);

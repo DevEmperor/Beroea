@@ -6,6 +6,7 @@
   import Check from '@lucide/svelte/icons/check';
   import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
   import { tick } from 'svelte';
+  import { zoom } from '../lib/size.ts';
 
   /**
    * A choice from a list, in place of the system's <select>. Works as one does: the focus stays on the
@@ -18,8 +19,7 @@
     change,
     label,
     columns = 1,
-    shown,
-  }: { options: Option<T>[]; value: T; change: (v: T) => void; label: string; columns?: number; /** For a value that is not in the list */ shown?: string } = $props();
+  }: { options: Option<T>[]; value: T; change: (v: T) => void; label: string; columns?: number } = $props();
 
   const id = $props.id();
   /** A line of the list with its gap */
@@ -51,7 +51,7 @@
   // because the list still grows into its size at that moment.
   function measure() {
     if (!field || !list) return;
-    const room = document.documentElement.clientWidth - 16;
+    const room = document.documentElement.clientWidth / zoom() - 16;
     Object.assign(list.style, { height: 'auto', width: columns > 1 ? '264px' : 'max-content' });
     const width = Math.min(room, Math.max(columns > 1 ? 264 : 210, list.offsetWidth + 1, field.offsetWidth));
     list.style.width = `${width}px`;
@@ -59,8 +59,10 @@
   }
   function put() {
     if (!field || !list) return;
-    const r = field.getBoundingClientRect();
-    const [w, h] = [document.documentElement.clientWidth, innerHeight];
+    // The place comes in pixels of the window, the list is placed in those of the page.
+    const [z, at] = [zoom(), field.getBoundingClientRect()];
+    const r = { left: at.left / z, right: at.right / z, top: at.top / z, bottom: at.bottom / z };
+    const [w, h] = [document.documentElement.clientWidth / z, innerHeight / z];
     const wanted = Math.min(needs.height, columns > 1 ? 350 : 480);
     const [below, above] = [h - r.bottom - 14, r.top - 14];
     up = below < wanted && above > below;
@@ -157,7 +159,7 @@
     popovertarget="{id}-list"
     onkeydown={key}
   >
-    <span>{options[chosen]?.label ?? shown ?? ''}</span><ChevronsUpDown />
+    <span>{options[chosen]?.label ?? ''}</span><ChevronsUpDown />
   </button>
   <!-- svelte-ignore a11y_interactive_supports_focus -->
   <div

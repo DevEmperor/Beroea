@@ -55,7 +55,7 @@
     const before = spread();
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     // With two fingers each of them moves the picture by half.
-    const scale = side / stage.clientWidth / fingers.size;
+    const scale = side / stage.getBoundingClientRect().width / fingers.size;
     put(x - (e.clientX - last.x) * scale, y - (e.clientY - last.y) * scale, before ? (zoom * spread()) / before : zoom);
   }
   const up = (e: PointerEvent) => fingers.delete(e.pointerId);
@@ -117,7 +117,7 @@
 <style>
   .stage {
     position: relative;
-    width: min(100%, 340px, 46dvh);
+    width: min(100%, 340px, 46dvh / var(--zoom));
     margin: 4px auto 0;
     aspect-ratio: 1;
     border-radius: 20px;

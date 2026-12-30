@@ -51,9 +51,9 @@
 
 <style>
   dialog {
-    width: min(100vw - 28px, 520px);
+    width: min(100vw / var(--zoom) - 28px, 520px);
     max-width: none;
-    max-height: calc(100dvh - 28px);
+    max-height: calc(100dvh / var(--zoom) - 28px);
     margin: auto;
     padding: 0;
     border: 0;

@@ -132,7 +132,19 @@ html {
   text-size-adjust: 100%;
   scroll-padding: 90px 0 100px;
 }
+/* How large everything is drawn, see lib/size.ts. These hold until that has run. */
+:root {
+  --zoom: 0.9;
+  --scale: 1;
+}
+@media (pointer: coarse) {
+  :root {
+    --zoom: 1;
+    --scale: 0.9;
+  }
+}
 body {
+  zoom: var(--zoom);
   margin: 0;
   background: var(--ground);
   color: var(--ink);
@@ -339,6 +351,13 @@ h3 {
     gap: 7px;
   }
 }
+/* A phone where everything is set as large as possible */
+@media (max-width: 319px) {
+  .btn {
+    padding-inline: 8px;
+    font-size: 15.5px;
+  }
+}
 /* Buttons stand side by side only as long as each keeps to one line. Otherwise everyone gets a line of its own. */
 .acts {
   display: flex;
@@ -442,6 +461,8 @@ select {
   width: 100%;
   min-height: 50px;
   padding: 0 14px;
+  /* An iPhone zooms into fields with letters that are smaller than 16 pixels on the screen. */
+  font-size: max(1em, 16.1px / var(--scale));
   border-radius: 13px;
   border: 1px solid var(--field);
   background: var(--paper);
@@ -648,5 +669,8 @@ select:focus-visible {
 @media print {
   :root {
     --ground: #fff;
+  }
+  body {
+    zoom: 1;
   }
 }

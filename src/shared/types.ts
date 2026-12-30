@@ -76,6 +76,8 @@ export interface Me {
   picture: string | null;
   emailVerified: boolean;
   pendingEmail: string | null;
+  /** False: signs in with codes only. */
+  password: boolean;
   /** Others see the progress. */
   share: 0 | 1;
   /** Read without anybody noticing. */
@@ -162,8 +164,10 @@ export const LIMITS = {
   groupsPerUser: 8,
   ownBooks: 200,
   emailsPerMonth: 2500,
-  /** Part of these that only forgotten passwords may use. */
+  /** Part of these that only codes and forgotten passwords may use. */
   emailsKeptForPasswords: 500,
+  codesPerAddressAndNetwork: 8,
+  codesPerAddressAndDay: 24,
   emailsPerPersonAndDay: 8,
   /** A whole congregation may sign up from the same Wi-Fi. */
   emailsPerNetworkAndDay: 80,

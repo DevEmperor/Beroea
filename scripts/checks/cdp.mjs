@@ -163,6 +163,8 @@ export async function browser(name, { cookie, now } = {}) {
     point,
     click,
     type: async (selector, text) => {
+      // With several browsers at work a page may take a moment longer.
+      for (let i = 0; i < 20 && !(await evaluate(`!!document.querySelector(${JSON.stringify(selector)})`)); i++) await sleep(100);
       await evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.focus(); el.select?.(); })()`);
       await send('Input.insertText', { text });
       await sleep(80);
@@ -193,8 +195,10 @@ export async function browser(name, { cookie, now } = {}) {
       await sleep(900);
     },
     /** Screen size; below 1000 px wide the page is told it is a phone or tablet. */
-    size: (width, height, mobile = width < 900) => {
+    size: async (width, height, mobile = width < 900) => {
       screen = { width, height, deviceScaleFactor: Number(process.env.SCALE ?? 1), mobile };
+      // With a finger as the pointer, and a page that may set its own scale.
+      await send('Emulation.setTouchEmulationEnabled', { enabled: mobile });
       return send('Emulation.setDeviceMetricsOverride', screen);
     },
     scheme: (value) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] }),
@@ -207,7 +211,7 @@ export async function browser(name, { cookie, now } = {}) {
     shot: async (file, { full = false, clip } = {}) => {
       // The whole page: on a screen as high as the page, so bars at the edge are in their place.
       if (full) {
-        const height = await evaluate('Math.max(innerHeight, document.documentElement.scrollHeight)');
+        const height = Math.ceil(await evaluate('Math.max(innerHeight, document.documentElement.scrollHeight) * visualViewport.scale'));
         await send('Emulation.setDeviceMetricsOverride', { ...screen, height });
         await sleep(450);
       }

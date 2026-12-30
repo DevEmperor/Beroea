@@ -22,6 +22,7 @@
   import NewGroupSheet from './components/NewGroupSheet.svelte';
   import OwnSheet from './components/OwnSheet.svelte';
   import PictureSheet from './components/PictureSheet.svelte';
+  import RemindSheet from './components/RemindSheet.svelte';
   import Toasts from './components/Toasts.svelte';
   import { today } from './lib/clock.svelte.ts';
   import { cover } from './lib/cover.svelte.ts';
@@ -218,6 +219,7 @@
       {:else if s.kind === 'install'}<InstallSheet />
       {:else if s.kind === 'color'}<ColorSheet />
       {:else if s.kind === 'picture'}<PictureSheet />
+      {:else if s.kind === 'remind'}<RemindSheet />
       {:else}<AccountSheets kind={s.kind} />{/if}
     </svelte:boundary>
   {/key}
@@ -229,7 +231,7 @@
   .wait {
     display: grid;
     place-items: center;
-    min-height: 100dvh;
+    min-height: calc(100dvh / var(--zoom));
   }
   /* Usually it is over before anybody could read this. */
   .wait p {
@@ -401,7 +403,7 @@
       position: sticky;
       top: 0;
       inset-block-end: auto;
-      height: 100dvh;
+      height: calc(100dvh / var(--zoom));
       grid-template-columns: 1fr;
       grid-auto-rows: max-content;
       align-content: start;

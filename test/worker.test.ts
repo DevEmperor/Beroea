@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { iconShades, normalizeHex, hexToHsv, hsvToHex, SWATCHES } from '../src/shared/color.ts';
 import { BOOKS, CHAPTERS, DAYS, DEFAULT_START as START, MONTHS, planAt, readingSpan } from '../src/shared/plan.ts';
 import { packDays, unpackDays } from '../src/shared/types.ts';
+import { qr } from '../src/client/lib/qr.ts';
+import { accountMail, codeMail } from '../src/worker/email.ts';
 import palettes from '../src/worker/icon-palettes.json';
 import { recolor } from '../src/worker/icons.ts';
 import { cleanJpeg } from '../src/worker/pictures.ts';
@@ -170,6 +172,40 @@ describe('web push', () => {
     expect(allowedEndpoint('https://updates.push.services.mozilla.com/wpush/v2/x')).toBe(true);
     for (const bad of ['http://fcm.googleapis.com/x', 'https://evil.de/fcm.googleapis.com', 'https://fcm.googleapis.com.evil.de/', 'https://fcm.googleapis.com:8443/', 'https://127.0.0.1/', 'https://a@web.push.apple.com/', 'nonsense'])
       expect(allowedEndpoint(bad), bad).toBe(false);
+  });
+});
+
+describe('e-mails', () => {
+  it('shows the code in the subject, in the text and in the page', () => {
+    const m = codeMail('048213', 'help@example.com');
+    expect(m.subject).toBe('048 213 ist dein Code für Beröa');
+    for (const part of [m.text, m.html]) expect(part).toContain('048 213');
+    // A code is typed in where it was asked for. A link would only train people to follow links.
+    for (const part of [m.text, m.html]) expect(part).not.toMatch(/https?:|href/);
+  });
+  it('contains the link and nothing that a stranger could have typed', () => {
+    for (const kind of ['verify', 'email', 'reset'] as const) {
+      const m = accountMail(kind, '<b>Jonas</b>', 'https://beroea.app/x?token=a&b');
+      expect(m.text).toContain('https://beroea.app/x?token=a&b');
+      expect(m.html).toContain('href="https://beroea.app/x?token=a&amp;b"');
+      expect(m.html).not.toContain('<b>');
+      expect(m.text.includes('Jonas')).toBe(kind === 'reset');
+      expect(m.text + m.html).not.toContain('undefined');
+    }
+  });
+});
+
+describe('QR codes', () => {
+  it('draws the one that a scanner has read', async () => {
+    const rows = qr('https://beroea.app/invite/Ab3dEf6hIj9k').map((r) => r.map(Number).join(''));
+    expect(rows).toHaveLength(29);
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rows.join('\n')));
+    expect(Buffer.from(hash).toString('hex').slice(0, 16)).toBe('37d6e3ab82570345');
+  });
+  it('grows with the text and refuses what does not fit', () => {
+    expect(qr('x')).toHaveLength(21);
+    expect(qr('x'.repeat(106))).toHaveLength(41);
+    expect(() => qr('x'.repeat(107))).toThrow();
   });
 });
 

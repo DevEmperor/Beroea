@@ -3,6 +3,7 @@
 // and deletes them at the end. Local server only.
 //   node scripts/checks/flows.mjs
 import { browser, client, LOCAL, PASSWORD, report, sleep } from './cdp.mjs';
+import { codeFor, codeOf } from './db.mjs';
 
 if (!LOCAL) throw new Error('Only for the local server');
 const { check, note, done } = report();
@@ -39,9 +40,27 @@ const step = async (name, fn) => {
 const register = async (page, name) => {
   await page.type('input[autocomplete=given-name]', name);
   await page.type('input[type=email]', `${name.toLowerCase()}-${run}@example.com`);
+  await page.click('[role=radio]', 'Passwort');
   await page.type('#pw', PASSWORD);
   await page.click('.agree input');
   await page.click('button.main', 'Konto anlegen');
+};
+/** The same without a password. The page is thrown away while the code is looked up, as phones do. */
+const registerByCode = async (page, name) => {
+  await page.type('input[autocomplete=given-name]', name);
+  await page.type('input[type=email]', `${name.toLowerCase()}-${run}@example.com`);
+  await page.click('.agree input');
+  await page.click('button.main', 'Code schicken');
+  await sees('the code is on its way', page, `Wir haben einen Code an ${name.toLowerCase()}-${run}@example.com geschickt`);
+  await page.go('/register');
+  await sees('it is still asked for when the page was gone', page, 'Code aus der E-Mail');
+  const code = await codeOf(page);
+  await page.type('.code input', String((Number(code) + 1) % 1e6).padStart(6, '0'));
+  await sees('a wrong code is no use', page, 'Dieser Code stimmt nicht');
+  await page.click('button.link', 'Noch einmal schicken');
+  await sees('not twice at once', page, 'gerade erst unterwegs');
+  // Pasted together with the words around it.
+  await page.type('.code input', `Code: ${code.slice(0, 3)} ${code.slice(3)}`);
 };
 // Links into the Bible open a new tab. Here they only count, nothing is fetched from outside.
 const catchLinks = (page) => page.evaluate(`window.opened = []; addEventListener('click', (e) => { const l = e.target.closest?.('a[target=_blank]'); if (l) { e.preventDefault(); opened.push(l.href); } })`);
@@ -53,7 +72,7 @@ await step('account', async () => {
   await sees('start page: the question can be answered', a, 'Oben steht der HERR');
   await a.click('a.btn', 'Konto anlegen');
   await sees('registration opens', a, 'So sieht dich deine Gruppe');
-  await a.click('button.main', 'Konto anlegen');
+  await a.click('button.main', 'Code schicken');
   check('an empty form is not sent', (await a.evaluate('location.pathname')) === '/register');
   await register(a, 'Anna');
   await sees('new account lands on "Heute"', a, 'Hiob 1–5');
@@ -61,10 +80,11 @@ await step('account', async () => {
 });
 await step('beginning of the plan', async () => {
   await sees('the e-mail to confirm is mentioned', a, 'sieh auch im Spam-Ordner nach');
-  await a.click('button.set', 'E-Mail-Adresse bestätigen');
+  await a.click('.narrow .shown .btn', 'Nichts angekommen?');
   await sees('and explained', a, 'Kein Spam');
   await a.key('Escape', 'Escape', 27);
-  await a.click('button.set', 'Festlegen, wann dein Plan beginnt');
+  await a.click('.narrow [aria-label="Wann soll dein Plan beginnen?"]');
+  await a.click('.narrow .shown .btn', 'Beginn wählen');
   const begin = async (month) => {
     await a.click('#plan .choice');
     await a.click(`#plan [role=option][aria-label="${month}"]`);
@@ -117,7 +137,7 @@ await step('group', async () => {
   await sees('invitation names group and person', b, 'Lies mit in Probe ' + run);
   await b.click('a.main', 'Konto anlegen und beitreten');
   await sees('registration knows the group', b, 'Danach bist du in der Gruppe');
-  await register(b, 'Ben');
+  await registerByCode(b, 'Ben');
   await sees('the newcomer lands on "Heute"', b, 'Hiob 1–5');
   await b.click('nav a', 'Gruppe');
   await sees('the newcomer sees the friend', b, 'Anna');
@@ -272,7 +292,7 @@ await step('picture', async () => {
   // Red above, blue below. Enlarged and pulled down, only the red part is left.
   await a.photo('input[type=file]');
   check('the chosen photo opens for cutting', await sheet(a));
-  for (let i = 0; i < 2; i++) await a.click('[aria-label="Größer"]');
+  for (let i = 0; i < 2; i++) await a.click('dialog [aria-label="Größer"]');
   const [x, y] = await a.point('.stage');
   await a.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
   for (let i = 1; i <= 8; i++) await a.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: y + i * 30, button: 'left', buttons: 1 });
@@ -319,6 +339,27 @@ await step('settings', async () => {
   await sees('the friend sees the new name', b, 'Anna-Lena');
   await a.evaluate(`document.querySelectorAll('.opts button')[2].click()`);
   await sleep(300);
+  // The time of the reminder on two wheels
+  await a.click('.set', 'Tägliche Erinnerung', { wait: 500 });
+  const time = () => a.evaluate(`document.querySelector('#notifications .btn')?.textContent.trim()`);
+  const before = await time();
+  await a.click('#notifications .btn', undefined, { wait: 700 });
+  await a.evaluate(`document.querySelector('.wheel').focus()`);
+  await a.key('ArrowDown', 'ArrowDown', 40);
+  await sleep(700);
+  await a.click('dialog .btn', 'Übernehmen', { wait: 700 });
+  const hours = [before, await time()].map((t) => parseInt(t, 10));
+  check('the time of the reminder is one hour later', (hours[0] + 1) % 24 === hours[1], hours.join(' → '));
+  // How large everything is
+  const drawn = () => a.evaluate(`[innerWidth, Math.round(visualViewport.scale * 100), document.documentElement.scrollWidth]`);
+  const usual = await drawn();
+  await a.click('[aria-label="Größer"]', undefined, { wait: 700 });
+  const larger = await drawn();
+  await a.go('/settings', 900);
+  const kept = await drawn();
+  check('drawn larger, at once and after opening it again', usual.join() === '433,90,433' && larger[1] === 99 && Math.abs(larger[0] - 390 / 0.99) < 1.5 && larger[2] === larger[0] && kept.join() === larger.join(), [usual, larger, kept].join(' / '));
+  await a.click('[aria-label="Kleiner"]', undefined, { wait: 700 });
+  check('and as before again', (await drawn()).join() === usual.join());
   await a.click('nav a', 'Heute');
   check('with a printed Bible there is no link', !(await a.evaluate(`!!document.querySelector('.acts a[target=_blank]')`)));
 });
@@ -329,6 +370,37 @@ await step('leaving', async () => {
   await sees('a short press only explains', b, 'Halte die Taste gedrückt');
   await b.click('.hold', 'Gruppe verlassen', { hold: 1300, wait: 700 });
   await sees('holding leaves the group', b, 'Du bist nicht mehr in Probe');
+});
+await step('signing in with a code', async () => {
+  await b.click('.me');
+  await b.click('.set', 'Abmelden', { wait: 900 });
+  await b.go('/login');
+  // An address without an account first, then the right one.
+  await b.type('input[type=email]', `nobody-${run}@example.com`);
+  await b.click('.btn', 'Code per E-Mail schicken', { wait: 900 });
+  await b.type('.code input', await codeOf(b));
+  await sees('an unknown address: an account is offered', b, 'gibt es noch kein Konto');
+  await b.click('.link', 'Andere Adresse');
+  await b.evaluate(`document.querySelector('input[type=email]').value = ''`);
+  await b.type('input[type=email]', `ben-${run}@example.com`);
+  await b.click('.btn', 'Code per E-Mail schicken', { wait: 900 });
+  await b.type('.code input', await codeOf(b));
+  await sees('signed in with the code', b, 'Zum Einstieg');
+  check('nothing of it stays on the device', (await b.evaluate(`localStorage.getItem('beroea.code')`)) === null);
+  // The same proof opens what is serious.
+  const proof = async () => {
+    let ticket = '';
+    b.on('Network.responseReceived', (e) => e.response.url.endsWith('/api/auth/code') && (ticket = e.requestId));
+    await b.click('dialog .btn', 'Code schicken', { wait: 1200 });
+    const { body } = await b.send('Network.getResponseBody', { requestId: ticket });
+    await b.type('dialog .field input', codeFor(JSON.parse(body).ticket));
+  };
+  await b.go('/settings');
+  await b.click('.set', 'Passwort festlegen');
+  await b.type('dialog input[type=password]', PASSWORD);
+  await proof();
+  await sees('a password can be chosen later', b, 'Das Passwort gilt');
+  await sees('and changed from then on', b, 'Passwort ändern');
 });
 await step('account deletion', async () => {
   const remove = async (p, name) => {

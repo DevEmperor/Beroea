@@ -9,6 +9,7 @@
   import NotifySettings from '../components/NotifySettings.svelte';
   import Segmented from '../components/Segmented.svelte';
   import Select from '../components/Select.svelte';
+  import SizeSetting from '../components/SizeSetting.svelte';
   import Swatches from '../components/Swatches.svelte';
   import Switch from '../components/Switch.svelte';
   import { api, errorText } from '../lib/api.ts';
@@ -155,6 +156,7 @@
       <div class="pad">
         <Segmented label="Darstellung" options={[['light', 'Hell'], ['dark', 'Dunkel'], ['auto', 'Automatisch']]} value={device.theme} change={(theme) => setDevice({ theme })} />
       </div>
+      <SizeSetting />
       <Switch on={motion()} change={(v) => setDevice({ motion: v })} hint="Gilt nur für dieses Gerät">Animationen</Switch>
       <Switch on={prefs.watchword} change={(v) => store.setPrefs({ watchword: v })}>Die Losungen zeigen</Switch>
       <Switch on={prefs.videos} change={(v) => store.setPrefs({ videos: v })} hint="Vom BibleProject, auf YouTube">Überblicksvideos zu den Büchern</Switch>
@@ -180,7 +182,7 @@
         <span>E-Mail-Adresse ändern<small class="mail">{me.pendingEmail ? `${me.pendingEmail} ist noch nicht bestätigt, bis dahin gilt ${me.email}` : `${me.email}${me.emailVerified ? '' : ', noch nicht bestätigt'}`}</small></span><ChevronRight />
       </button>
       {#if !me.emailVerified || me.pendingEmail}<button class="set" onclick={() => openSheet({ kind: 'confirm' })}><span>E-Mail-Adresse bestätigen<small>Der Link ist unterwegs, sieh auch im Spam-Ordner nach</small></span><ChevronRight /></button>{/if}
-      <button class="set" onclick={() => openSheet({ kind: 'password' })}><span>Passwort ändern</span><ChevronRight /></button>
+      <button class="set" onclick={() => openSheet({ kind: 'password' })}><span>{me.password === false ? 'Passwort festlegen' : 'Passwort ändern'}{#if me.password === false}<small>Bisher meldest du dich mit einem Code per E-Mail an</small>{/if}</span><ChevronRight /></button>
       {#if !install.done}<button class="set" onclick={openInstall}><span>Auf den Startbildschirm legen</span><ChevronRight /></button>{/if}
       <button class="set" onclick={download}><span>Fortschritt als Datei sichern</span></button>
       <button class="set" onclick={signOut}><span>Abmelden</span></button>

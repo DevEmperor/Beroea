@@ -53,7 +53,7 @@ Beröa ist ein kostenloser Leseplan für die ganze Bibel in zwei Jahren. Du begi
 
 **Together**
 
-- Invite friends with a link. Whoever joins begins in the same month, so you read the same every day.
+- Invite friends with a link or a QR code. Whoever joins begins in the same month, so you read the same every day.
 - A path with 15 stations leads up a mountain, and everyone stands where they are this month.
 - You see who is reading right now, also when they have put the phone away, and join with one tap.
 - Everyone has a colour and, if they like, a picture that only their groups can see.
@@ -70,7 +70,8 @@ Beröa ist ein kostenloser Leseplan für die ganze Bibel in zwei Jahren. Du begi
 
 - Runs in the browser on phone, tablet and computer, can be put on the home screen like an app, and shows ticks on all your devices at once.
 - Works without a connection. What you tick offline is sent later.
-- Light and dark, animations that can be switched off, and your own colour, which the app icon takes on as well.
+- No password needed: a code by e-mail signs you in. Whoever prefers a password can choose one.
+- Light and dark, everything larger or smaller, animations that can be switched off, and your own colour, which the app icon takes on as well.
 - The whole plan can be printed on two pages.
 
 ## The plan

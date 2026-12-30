@@ -3,6 +3,7 @@
   import { onMount, type Snippet } from 'svelte';
   import { motion } from '../lib/device.svelte.ts';
   import { closeSheet } from '../lib/router.svelte.ts';
+  import { zoom } from '../lib/size.ts';
 
   /**
    * A sheet that comes up from the bottom of a phone and stands in the middle of a large screen. It closes
@@ -32,7 +33,7 @@
   }
   function move(e: PointerEvent) {
     if (!dragging) return;
-    const d = e.clientY - from;
+    const d = (e.clientY - from) / zoom();
     // Upwards it gives a little, like a rubber band.
     pulled = d >= 0 ? d : -(1 - 1 / (1 - d / 90)) * 34;
     const dt = e.timeStamp - last.t;
@@ -79,9 +80,9 @@
     padding: 0;
     color: var(--ink);
     background: var(--paper);
-    width: 100vw;
+    width: calc(100vw / var(--zoom));
     max-width: none;
-    max-height: min(90dvh, 860px);
+    max-height: min(90dvh / var(--zoom), 860px);
     margin: auto auto 0;
     border-radius: 24px 24px 0 0;
     overflow: hidden;
@@ -168,7 +169,7 @@
   }
   @media (min-width: 700px) {
     dialog {
-      width: min(100vw - 40px, 560px);
+      width: min(100vw / var(--zoom) - 40px, 560px);
       margin: auto;
       border-radius: 24px;
       transition:

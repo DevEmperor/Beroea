@@ -32,9 +32,19 @@ export async function daily(env: Env, key: string, limit: number, by = 1): Promi
 
 /** The same for a network. Its address is not stored, only a hash that is different every day. */
 export async function dailyByNetwork(env: Env, req: Request, what: string, limit: number): Promise<boolean> {
-  return daily(env, `${what}:${(await sha256(`${date()} ${clientIp(req)} ${env.VAPID_PRIVATE_KEY ?? ''}`)).slice(0, 24)}`, limit);
+  // Part of `what` may be an e-mail address, so all of it goes into the hash.
+  return daily(env, `net:${(await sha256(`${date()} ${what} ${clientIp(req)} ${env.VAPID_PRIVATE_KEY ?? ''}`)).slice(0, 24)}`, limit);
+}
+
+/** And for an e-mail address, which may belong to nobody here: also only as a hash of the day. */
+export async function dailyByAddress(env: Env, email: string, what: string, limit: number): Promise<boolean> {
+  return daily(env, `${what}:${(await sha256(`${date()} ${email} ${env.VAPID_PRIVATE_KEY ?? ''}`)).slice(0, 24)}`, limit);
 }
 
 export async function forgetCounters(env: Env, now: number): Promise<void> {
-  await env.DB.prepare('DELETE FROM counters WHERE on_date < ?').bind(date(now - 86_400_000)).run();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM counters WHERE on_date < ?').bind(date(now - 86_400_000)),
+    // Among them addresses of people who have no account here.
+    env.DB.prepare('DELETE FROM codes WHERE expires_at < ?').bind(now),
+  ]);
 }

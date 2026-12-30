@@ -4,6 +4,7 @@
   import Share from '@lucide/svelte/icons/share-2';
   import { closeSheet } from '../lib/router.svelte.ts';
   import { store } from '../lib/store.svelte.ts';
+  import QrCode from './QrCode.svelte';
   import Sheet from './Sheet.svelte';
 
   let { id }: { id: string } = $props();
@@ -37,7 +38,10 @@
 {#if group}
   <Sheet title="Freunde einladen">
     {#snippet sub()}{group.name}{/snippet}
-    <p class="what">Wer diesen Link öffnet, legt ein Konto an und ist dann in der Gruppe. Gib ihn nur an Leute weiter, die mitlesen sollen.</p>
+    <figure>
+      <QrCode text={link} label="QR-Code mit dem Einladungslink" />
+      <figcaption class="soft">Mit der Kamera scannen oder den Link öffnen</figcaption>
+    </figure>
     <input type="text" readonly value={link} bind:this={input} aria-label="Einladungslink" onfocus={(e) => e.currentTarget.select()} />
     <div class="acts">
       {#if 'share' in navigator}<button class="btn main" onclick={share}><Share />Link verschicken</button>{/if}
@@ -45,15 +49,31 @@
         <span class={['swap', { turned: copied }]}><Copy /><Check /></span>{copied ? 'Kopiert' : 'Kopieren'}
       </button>
     </div>
+    <p class="hint">Gib die Einladung nur an Leute weiter, die mitlesen sollen</p>
   </Sheet>
 {/if}
 
 <style>
-  .what {
-    margin: 4px 0 16px;
-    color: var(--soft);
+  figure {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    margin: 6px 0 18px;
+  }
+  figure > :global(svg) {
+    width: min(232px, 66vw);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  figcaption {
+    max-width: 320px;
+    text-align: center;
+    text-wrap: balance;
+    line-height: 1.4;
   }
   .acts {
+    margin-top: 12px;
+  }
+  .hint {
     margin-top: 14px;
   }
   .swap {

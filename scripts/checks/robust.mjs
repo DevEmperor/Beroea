@@ -217,7 +217,12 @@ await part('text', async () => {
   await b.go('/register');
   await all('registration, name', 'input[autocomplete=given-name]');
   await all('registration, e-mail', 'input[type=email]');
+  await b.click('[role=radio]', 'Passwort');
   await all('registration, password', '#pw', enter);
+  await b.go('/login');
+  await paste(b, 'input[type=email]', `nobody-${RUN}@example.com`);
+  await b.click('.btn', 'Code per E-Mail', { wait: 900 });
+  await all('code', '.code input', enter);
   note(`text: ${ok} pages and entries fine, slowest answer ${slowest[0]} ms (${slowest[1]})`);
   check('no entry keeps the page busy for long', slowest[0] < 700, `${slowest[0]} ms: ${slowest[1]}`);
   b.close();
@@ -520,7 +525,15 @@ async function reader(name) {
   await b.go('/', 900);
   return { anna, ben, g, b };
 }
-const ticksOf = async (p) => (await p.call('GET', 'state')).json.ticks.filter((t) => t[1]).length;
+const ticksOf = async (p) => {
+  let r = await p.call('GET', 'state');
+  // Opening the page very often in a minute reaches the limit for one network.
+  for (let i = 0; i < 14 && r.status === 429; i++) {
+    await sleep(5000);
+    r = await p.call('GET', 'state');
+  }
+  return r.json.ticks.filter((t) => t[1]).length;
+};
 const showSheet = (b, sheet) => b.evaluate(`history.pushState({ internal: true, sheet: ${JSON.stringify(sheet)} }, ''); dispatchEvent(new PopStateEvent('popstate'))`);
 
 await part('storage', async () => {
@@ -533,7 +546,7 @@ await part('storage', async () => {
   const damaged = {
     'beroea.state': ['null', '{}', '[]', '7', '"x"', '{"me":{}}', '{"me":7}', JSON.stringify(good).slice(0, 300), without('groups', null), without('ticks', null), without('ticks', [null, 5]), without('prefs', null), without('prefs', { start: 'x', hints: null }), without('own', [null]), without('own', {}), without('quiz', 'x'), without('groups', [{ id: 'x' }]), without('groups', [{ id: 'x', name: 'x', members: [null] }]), without('me', { id: 'x' }), without('reading', { until: 'x' })],
     'beroea.outbox': ['[]', '7', '{"ticks":null}', '{"ticks":[null]}', '{"ticks":{}}', '{"prefs":5}', '{"prefs":{}}', '{"own":[null]}', '{"quiz":[5]}'],
-    'beroea.device': ['null', '7', '[]', '{"recent":null}', '{"recent":"x"}', '{"theme":7,"motion":"x"}', '{"theme":null}'],
+    'beroea.device': ['null', '7', '[]', '{"recent":null}', '{"recent":"x"}', '{"theme":7,"motion":"x"}', '{"theme":null}', '{"size":"x"}', '{"size":7}', '{"size":1e9}', '{"size":null}'],
     'beroea.watchwords': ['null', '7', '[]', '{"2027-02-09":null}', '{"2027-02-09":[1]}', '{"2027-02-09":"x"}'],
   };
   for (const [key, values] of Object.entries(damaged)) {
@@ -551,6 +564,17 @@ await part('storage', async () => {
     }
   }
   check('ticks survive damaged storage', (await ticksOf(anna)) === 2);
+  // The same for a code that was asked for, on the page where it is typed in.
+  const out = await open('storage-code');
+  const code = { email: 'x@example.com', mode: 'login', name: '', tickets: ['x'], at: Date.now() };
+  for (const value of ['null', '7', '[]', '{}', '"x"', ...[{ tickets: null }, { tickets: [] }, { tickets: [null] }, { tickets: { a: 1 } }, { at: 'x' }, { at: 1e300 }, { email: 7 }, { mode: 7 }, { name: {} }, {}].map((v) => JSON.stringify({ ...code, ...v }))]) {
+    await out.go('/robots.txt', 90);
+    await out.evaluate(`localStorage.setItem('beroea.code', ${JSON.stringify(value)})`);
+    out.errors.length = 0;
+    await out.go('/login', 420);
+    if (await healthy(out, `beroea.code damaged: ${value.slice(0, 80)}`)) fine++;
+  }
+  out.close();
 
   // A tick that was still waiting to be sent, while the rest is damaged: it must arrive all the same.
   const leave = async (state, outbox) => {
@@ -747,13 +771,15 @@ await part('server', async () => {
   const deep = JSON.parse('['.repeat(500) + ']'.repeat(500));
   const values = [null, true, 0, -1, 1.5, 1e308, '', ' ', 'x'.repeat(5000), '\u0000', '\ud83d', '\u202e', "'; DROP TABLE users;--", [], [null], {}, { a: 1 }, deep, ['x', 1]];
   const fields = {
-    'POST auth/register': ['email', 'name', 'password', 'consent', 'invite', 'tz'],
+    'POST auth/register': ['email', 'name', 'password', 'ticket', 'consent', 'invite', 'tz'],
     'POST auth/login': ['email', 'password', 'invite'],
+    'POST auth/code': ['email'],
+    'POST auth/code/check': ['ticket', 'code', 'invite'],
     'POST auth/request-reset': ['email'],
     'POST auth/reset': ['token', 'password'],
     'POST auth/verify': ['token'],
-    'POST auth/email': ['email', 'password'],
-    'POST auth/password': ['current', 'password'],
+    'POST auth/email': ['email', 'password', 'ticket', 'code'],
+    'POST auth/password': ['current', 'password', 'ticket', 'code'],
     'POST sync': ['ticks', 'own', 'quiz', 'prefs'],
     'POST reading': ['day', 'label', 'minutes', 'quiet'],
     'PATCH me': ['name', 'color', 'share', 'quiet', 'notify'],

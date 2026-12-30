@@ -42,10 +42,10 @@ werden gebraucht, um die Seite auszuliefern, Störungen zu finden und Angriffe a
 - **Protokolle:** Cloudflare speichert Protokolle der Server-Funktionen höchstens 7 Tage, danach werden sie
   gelöscht.
 - **Schutz vor Missbrauch:** Beröa zählt Anfragen je IP-Adresse und bei der Anmeldung auch je E-Mail-Adresse für
-  eine Minute, um das Durchprobieren von Passwörtern zu bremsen. Diese Zähler werden nicht dauerhaft gespeichert.
-  Damit niemand massenhaft Konten anlegt oder E-Mails auslöst, zählt Beröa außerdem je Tag, wie viele es aus einem
-  Netz und je Konto waren. Die IP-Adresse steht dabei nur als Prüfwert (Hash), der sich jeden Tag ändert, und wird
-  nach spätestens drei Tagen gelöscht.
+  eine Minute, um das Durchprobieren von Passwörtern und Codes zu bremsen. Diese Zähler werden nicht dauerhaft
+  gespeichert. Damit niemand massenhaft Konten anlegt oder E-Mails auslöst, zählt Beröa außerdem je Tag, wie viele
+  es aus einem Netz, je Konto und je E-Mail-Adresse waren. IP-Adresse und E-Mail-Adresse stehen dabei nur als
+  Prüfwert (Hash), der sich jeden Tag ändert, und werden nach spätestens drei Tagen gelöscht.
 - **Neue Versionen:** Damit dir eine neue Version angezeigt werden kann, fragt die Seite ab und zu nach der
   aktuellen Versionsnummer.
 
@@ -57,7 +57,7 @@ lit. f DSGVO).
 Für ein Konto speichert Beröa:
 
 - deine **E-Mail-Adresse** und deinen **Namen**, wie du ihn angibst (ein Vorname oder Spitzname genügt),
-- dein **Passwort** nur als nicht umkehrbaren Hash (PBKDF2), nie im Klartext,
+- dein **Passwort**, wenn du eins festlegst, nur als nicht umkehrbaren Hash (PBKDF2), nie im Klartext,
 - deine **Farbe**, deine Einstellungen, deine Zeitzone für die Erinnerung, den Zeitpunkt der Registrierung und
   deiner Einwilligung und ob deine E-Mail-Adresse bestätigt ist,
 - dein **Bild**, wenn du eins auswählst. Das ist freiwillig. Dein Gerät schickt nur den gewählten Ausschnitt in
@@ -68,6 +68,10 @@ Für ein Konto speichert Beröa:
   Abmelden wird sie gelöscht, beim Ändern des Passworts die Anmeldungen auf deinen anderen Geräten,
 - Links zum Bestätigen der E-Mail-Adresse und zum Zurücksetzen des Passworts (nur als Hash), bis sie benutzt
   werden oder ablaufen.
+
+Lässt du dir einen **Code** schicken, um dich anzumelden, ein Konto anzulegen oder etwas daran zu ändern, speichert
+Beröa die angegebene E-Mail-Adresse und den Code (nur als Hash). Der Code gilt 15 Minuten. Beides wird gelöscht,
+sobald es benutzt ist, sonst innerhalb eines Tages nach dem Ablauf, auch wenn daraus kein Konto wird.
 
 Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO).
 
@@ -109,15 +113,16 @@ wurde, merkt sich Beröa mit dem Datum.
 
 ## 8. E-Mails
 
-Beröa schreibt dir nur, wenn es nötig ist: um deine E-Mail-Adresse zu bestätigen oder dein Passwort
-zurückzusetzen. Es gibt keinen Newsletter. Versendet werden die E-Mails über den E-Mail-Dienst von Cloudflare
-(siehe Abschnitt 2).
+Beröa schreibt dir nur, wenn es nötig ist: um dir einen Code zu schicken, deine E-Mail-Adresse zu bestätigen oder
+dein Passwort zurückzusetzen. Es gibt keinen Newsletter. Versendet werden die E-Mails über den E-Mail-Dienst von
+Cloudflare (siehe Abschnitt 2).
 
 ## 9. Auf deinem Gerät
 
 Damit Beröa auch ohne Internet funktioniert, speichert die Seite in deinem Browser eine Kopie deines Fortschritts
 und deiner Gruppen, die Bilder der Mitglieder, die Einstellungen dieses Geräts, die Losungen des Monats und die
-Dateien der Seite selbst.
+Dateien der Seite selbst. Hast du dir einen Code schicken lassen, merkt sie sich dafür die Angaben aus dem
+Formular, bis du den Code eingegeben hast oder er abgelaufen ist.
 
 Ein einziges **Cookie** gibt es: `beroea_session` hält dich angemeldet. Es ist technisch notwendig und wird nur
 dafür verwendet (§ 25 Abs. 2 Nr. 2 TDDDG). Ohne Konto wird es nicht gesetzt.

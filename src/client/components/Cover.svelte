@@ -111,7 +111,7 @@
   }
   @media (min-width: 640px) {
     .plain {
-      min-height: clamp(540px, 74vh, 720px);
+      min-height: clamp(540px, 74vh / var(--zoom), 720px);
     }
     /* In line with the rest of the page, which is 880 px wide. */
     .plain .words {

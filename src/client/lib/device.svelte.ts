@@ -1,6 +1,7 @@
 import { accentVars, DEFAULT_COLOR, iconPath } from '../../shared/color.ts';
 import { toneVars } from '../../shared/tones.ts';
 import { DEVICE, keep, kept } from './keep.ts';
+import { isSize, setSize } from './size.ts';
 import { isColor, object } from './sound.ts';
 
 /** Settings that belong to this device, not to the account. */
@@ -8,6 +9,8 @@ interface Device {
   theme: 'light' | 'dark' | 'auto';
   /** null: as the system says (prefers-reduced-motion). */
   motion: boolean | null;
+  /** How large everything is, in percent. */
+  size: number;
   /** The hint about the home screen has been put away. */
   installAway: boolean;
   /** Own colours used last. */
@@ -20,6 +23,7 @@ const read = (): Device => {
   return {
     theme: d.theme === 'light' || d.theme === 'dark' ? d.theme : 'auto',
     motion: typeof d.motion === 'boolean' ? d.motion : null,
+    size: isSize(d.size) ? d.size : 100,
     installAway: d.installAway === true,
     recent: Array.isArray(d.recent) ? d.recent.filter(isColor).slice(0, 7) : [],
   };
@@ -80,7 +84,9 @@ export function setAccent(color: string) {
 export function setDevice(change: Partial<Device>) {
   Object.assign(device, change);
   keep(DEVICE, device);
+  if (change.size) setSize(change.size);
   apply();
 }
 
+setSize(device.size);
 apply();

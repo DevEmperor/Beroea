@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0 – 2026-12-30
+
+- **Signing in without a password.** Beröa sends six digits by e-mail, and typing them in is enough, for a new account as well. Whoever prefers a password can keep or choose one.
+- **An invitation as a QR code.** Friends scan it from your screen and are in the right group. The buttons for sharing the link and for renewing it look like buttons now.
+- **Everything is a little smaller, and you decide how large it is.** Under "Darstellung" in the settings, from 80 to 150 percent, separately on each device.
+- **The first steps show icons** along one line and only the step that is next in words, instead of a list of six points.
+- **The time of the daily reminder is set with two wheels** for hours and minutes, in quarters of an hour.
+- E-mails say where they come from, can be answered, and carry what mail services look for in automatic messages, so fewer of them should end up as spam.
+
 ## 1.4.1 – 2026-12-30
 
 - **All months in the plan have the same size.** The frame of the chosen month lies inside its field now.

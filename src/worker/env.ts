@@ -10,7 +10,15 @@ export interface RateLimit {
 }
 
 export interface EmailBinding {
-  send(message: { to: string; from: string | { email: string; name: string }; subject: string; text: string; html?: string }): Promise<{ messageId?: string } | undefined>;
+  send(message: {
+    to: string;
+    from: string | { email: string; name: string };
+    replyTo?: string | { email: string; name: string };
+    subject: string;
+    text: string;
+    html?: string;
+    headers?: Record<string, string>;
+  }): Promise<{ messageId?: string } | undefined>;
 }
 
 export interface Env {

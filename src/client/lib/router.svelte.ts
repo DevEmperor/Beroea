@@ -13,6 +13,7 @@ export type Sheet =
   | { kind: 'install' }
   | { kind: 'color' }
   | { kind: 'picture' }
+  | { kind: 'remind' }
   | { kind: 'confirm' }
   | { kind: 'email' }
   | { kind: 'password' }

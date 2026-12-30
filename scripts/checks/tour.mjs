@@ -2,7 +2,10 @@
 // wrong in any design: content wider than the screen, tap targets that are too small, text with too little
 // contrast, messages in the console. Needs seed.mjs.
 //   node scripts/checks/tour.mjs [part of a scene name ...]
+// With DRAWN=150 everything is drawn as large as the settings allow, on a phone that is a very narrow page.
 import { browser, OUT, report, signIn, sleep } from './cdp.mjs';
+
+const DRAWN = Number(process.env.DRAWN) || 0;
 
 const only = process.argv.slice(2);
 const { check, note, done } = report();
@@ -12,6 +15,8 @@ const SIZES = { phone: [390, 844], small: [320, 640], tablet: [820, 1180], deskt
 const LOOK = `(() => {
   const out = [];
   const W = innerWidth;
+  // What counts for a finger is the size on the screen: 40 pixels as designed, drawn at nine tenths.
+  const Z = 0.9 / visualViewport.scale;
   if (document.documentElement.scrollWidth > W) out.push('page is ' + document.documentElement.scrollWidth + ' wide');
   const name = (e) => (e.tagName.toLowerCase() + (e.className && e.className.baseVal === undefined ? '.' + String(e.className).split(' ')[0] : '') + ' "' + (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 30) + '"');
   const dialog = document.querySelector('dialog[open]');
@@ -26,7 +31,7 @@ const LOOK = `(() => {
     const box = label ? label.getBoundingClientRect() : r;
     // The books on the shelf are as narrow as books are, but very tall.
     const narrow = e.closest('.shelf') ? 24 : 40;
-    if (!inText && (box.height < 40 || box.width < narrow)) out.push('small target ' + Math.round(box.width) + 'x' + Math.round(box.height) + ' ' + name(e));
+    if (!inText && (box.height / Z < 39.9 || box.width / Z < narrow - 0.1)) out.push('small target ' + Math.round(box.width) + 'x' + Math.round(box.height) + ' ' + name(e));
     // What lies in a row that moves sideways may reach further.
     let row = e.parentElement;
     while (row && !(row.scrollWidth > row.clientWidth + 1 && getComputedStyle(row).overflowX === 'auto')) row = row.parentElement;
@@ -79,12 +84,20 @@ const feast = async (b, day) => {
   await b.evaluate(`import('/src/client/lib/feast.svelte.ts').then((m) => m.celebrate(${day}, new Set(Array.from({ length: ${day} }, (_, i) => i))))`);
   await sleep(3200);
 };
+/** Opens a sheet without the way to it. */
+const sheet = async (b, kind) => {
+  await b.evaluate(`history.pushState({ internal: true, sheet: { kind: '${kind}' } }, ''); dispatchEvent(new PopStateEvent('popstate'))`);
+  await sleep(600);
+};
 /** [name, account, pretended date, path, what to do then, sizes] */
 const all = Object.keys(SIZES);
 const SCENES = [
   ['start', null, null, '/', null, all],
   ['login', null, null, '/login', null, ['phone', 'desktop']],
   ['register', null, null, '/register', null, ['phone', 'small', 'desktop']],
+  ['register-password', null, null, '/register', (b) => b.click('[role=radio]', 'Passwort'), ['phone']],
+  ['code', null, null, '/login', async (b) => { await b.type('input[type=email]', `maximilian-alexander.muster-${process.pid}@example.com`); await b.click('.btn', 'Code per E-Mail', { wait: 1200 }); }, ['phone', 'small', 'desktop']],
+  ['remind', jonas, now, '/settings', (b) => sheet(b, 'remind'), ['phone', 'small', 'desktop']],
   ['forgot', null, null, '/forgot-password', null, ['phone']],
   ['imprint', null, null, '/imprint', null, ['phone', 'desktop']],
   ['privacy', null, null, '/privacy', null, ['phone', 'small']],
@@ -150,11 +163,13 @@ async function worker(k) {
       await b.send('Network.setExtraHTTPHeaders', { headers: { 'CF-Connecting-IP': `10.1.${k}.${jobs.length}` } });
       if (j.who) await b.send('Network.setCookie', { name: 'beroea_session', value: j.who, url: process.env.BASE ?? 'http://localhost:5190', httpOnly: true });
       await b.go('/robots.txt', 150);
-      await b.evaluate(`localStorage.clear(); sessionStorage.clear(); ${j.when ? `localStorage.setItem('beroea.now', '${j.when}')` : ''}`);
+      await b.evaluate(`localStorage.clear(); sessionStorage.clear(); ${DRAWN ? `localStorage.setItem('beroea.device', '{"size":${DRAWN}}');` : ''} ${j.when ? `localStorage.setItem('beroea.now', '${j.when}')` : ''}`);
       await b.scheme(j.theme);
       await b.size(...SIZES[j.s]);
       b.errors.length = 0;
       await b.go(j.path, 700);
+      // Nine browsers at once may need a little longer.
+      for (let i = 0; i < 40 && !(await b.evaluate(`!!document.querySelector('#app main') && !document.querySelector('.wait')`)); i++) await sleep(100);
       // On the way up the mountain everyone walks for a moment.
       if (j.path === '/group') await sleep(2700);
       if (j.act) await j.act(b);

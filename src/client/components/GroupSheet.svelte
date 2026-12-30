@@ -1,7 +1,9 @@
 <script lang="ts">
+  import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+  import UserPlus from '@lucide/svelte/icons/user-plus';
   import { tidy } from '../../shared/clean.ts';
   import { api, errorText } from '../lib/api.ts';
-  import { closeSheet } from '../lib/router.svelte.ts';
+  import { closeSheet, openSheet } from '../lib/router.svelte.ts';
   import { store } from '../lib/store.svelte.ts';
   import { toast } from '../lib/toasts.svelte.ts';
   import Hold from './Hold.svelte';
@@ -45,12 +47,15 @@
         <label class="field"><span>Name der Gruppe</span><input type="text" bind:value={name} maxlength="60" required autocomplete="off" /></label>
         {#if tidy(name) && tidy(name) !== group.name}<button class="btn main tight">Namen speichern</button>{/if}
       </form>
-      <button class="set" onclick={() => run('/invite', { method: 'POST' }, 'Der alte Einladungslink gilt nicht mehr', false)}>
-        <span>Neuen Einladungslink erzeugen<small>Danach kann mit dem alten Link niemand mehr beitreten</small></span>
-      </button>
     {:else}
       <p class="soft">Den Namen ändern kann nur, wer die Gruppe verwaltet: {group.members.find((m) => m.role === 'owner')?.name}</p>
     {/if}
+    <h3>Einladung</h3>
+    <div class="acts">
+      <button class="btn" onclick={() => openSheet({ kind: 'invite', group: id })}><UserPlus />Freunde einladen</button>
+      {#if owner}<button class="btn" onclick={() => run('/invite', { method: 'POST' }, 'Der neue Einladungslink gilt, der alte nicht mehr', false)}><RefreshCw />Link erneuern</button>{/if}
+    </div>
+    {#if owner}<p class="hint">Nach dem Erneuern kann mit dem alten Link niemand mehr beitreten</p>{/if}
     <div class="end">
       <Hold done={() => run('/leave', { method: 'POST' }, `Du bist nicht mehr in ${group.name}`)}>Gruppe verlassen</Hold>
       {#if owner && group.members.length > 1}
@@ -67,8 +72,13 @@
   }
   .end {
     margin-top: 22px;
+    padding-top: 22px;
+    border-top: 1px solid var(--line);
   }
-  .hint {
-    margin-bottom: 14px;
+  .acts + .hint {
+    margin-top: 10px;
+  }
+  .end .hint {
+    margin: 10px 0 14px;
   }
 </style>

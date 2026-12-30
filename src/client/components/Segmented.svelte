@@ -57,6 +57,11 @@
       padding: 0 11px;
     }
   }
+  @media (max-width: 319px) {
+    button {
+      padding: 0 7px;
+    }
+  }
   button[aria-checked='true'] {
     color: var(--ink);
   }

@@ -1,9 +1,9 @@
 // The server from the outside: accounts, groups, syncing, and above all what nobody must be able to do.
 // Makes its own people, so it may run again and again against the same local database.
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
 import { BASE, client, LOCAL, PASSWORD, report, sleep } from './cdp.mjs';
+import { codeFor, db } from './db.mjs';
 
 if (!LOCAL) throw new Error('Only for the local server: it makes accounts');
 const { check, done } = report();
@@ -25,10 +25,6 @@ async function register(name, extra = {}) {
   c.me = (await c.call('GET', 'state')).json.me;
   return c;
 }
-/** The database of the development server, for what cannot be seen from outside. */
-const folder = new URL('../../.wrangler/state/v3/d1/miniflare-D1DatabaseObject/', import.meta.url);
-const file = existsSync(folder) && readdirSync(folder).find((f) => /^[0-9a-f]{20,}\.sqlite$/.test(f));
-const db = file ? new DatabaseSync(new URL(file, folder).pathname, { timeout: 3000 }) : null;
 if (!db) console.warn('Local database not found, links from e-mails are not checked');
 const state = async (c) => (await c.call('GET', 'state')).json;
 
@@ -281,6 +277,81 @@ if (db) {
   await back.call('DELETE', 'auth/account', { password: PASSWORD });
   await real.call('DELETE', 'auth/account', { password: 'this-is-my-address-1' });
   await wait.call('DELETE', 'auth/account', { password: PASSWORD });
+}
+
+// ---- Codes from e-mails
+if (db) {
+  const ask = async (email, c = person()) => (await c.call('POST', 'auth/code', { email })).json?.ticket;
+  const other = (code) => String((Number(code) + 1) % 1_000_000).padStart(6, '0');
+  const email = `fred-${run}@example.com`;
+  const fred = person();
+  const t1 = await ask(email);
+  const c1 = codeFor(t1);
+  check('The answer to a request does not show whether there is an account', typeof t1 === 'string' && typeof (await ask(anna.email)) === 'string');
+  check('A wrong code is refused', (await fred.call('POST', 'auth/code/check', { ticket: t1, code: other(c1) })).json?.error === 'wrong-code');
+  check('A right code with the ticket of another request, too', (await fred.call('POST', 'auth/code/check', { ticket: await ask(email), code: c1 })).status === 400);
+  const first = await fred.call('POST', 'auth/code/check', { ticket: t1, code: c1 });
+  check('A right code for a new address: not signed in yet', first.status === 200 && typeof first.json.ticket === 'string' && !fred.cookie);
+  check('A code works once', (await person().call('POST', 'auth/code/check', { ticket: t1, code: c1 })).json?.error === 'code-expired');
+  check('The proof is no code', (await person().call('POST', 'auth/code/check', { ticket: first.json.ticket, code: '000000' })).json?.error === 'code-expired');
+  check('No consent, no account', (await fred.call('POST', 'auth/register', { ticket: first.json.ticket, name: 'Fred' })).json?.error === 'no-consent');
+  check('A request alone is no proof', (await person().call('POST', 'auth/register', { ticket: await ask(email), name: 'Fred', consent: true })).json?.error === 'code-expired');
+  const made = await fred.call('POST', 'auth/register', { ticket: first.json.ticket, name: 'Fred', consent: true, email: anna.email, invite: (await state(anna)).groups[0].invite });
+  fred.me = (await state(fred)).me;
+  check('With name and consent the account is there, with the address that was proven', made.status === 200 && fred.me.email === email && fred.me.emailVerified === true && fred.me.password === false);
+  check('And in the group of the invitation', (await state(fred)).groups.length === 1);
+  check('The proof works once', (await person().call('POST', 'auth/register', { ticket: first.json.ticket, name: 'Fred', consent: true })).json?.error === 'code-expired');
+  check('No password opens an account without one', (await Promise.all(['', ' ', PASSWORD].map((password) => person().call('POST', 'auth/login', { email, password })))).every((r) => r.status === 401));
+
+  const again = person();
+  const t2 = await ask(email, again);
+  check('Signing in with a code', (await again.call('POST', 'auth/code/check', { ticket: t2, code: codeFor(t2) })).status === 200 && (await state(again)).me.id === fred.me.id);
+  check('The other device stays signed in', (await state(fred)).me !== null && (await state(fred)).groups.length === 1);
+
+  const t3 = await ask(email);
+  const c3 = codeFor(t3);
+  // All at the same moment, so that nothing is gained by being fast.
+  const guesses = await Promise.all(Array.from({ length: 12 }, () => person().call('POST', 'auth/code/check', { ticket: t3, code: other(c3) })));
+  check('Five tries and no more', guesses.filter((r) => ['wrong-code', 'code-used-up'].includes(r.json?.error)).length === 5, guesses.map((r) => r.json?.error).join());
+  check('Then the right one is of no use either', (await person().call('POST', 'auth/code/check', { ticket: t3, code: c3 })).json?.error === 'code-expired');
+  const t4 = await ask(email);
+  db.prepare('UPDATE codes SET expires_at = ? WHERE email = ?').run(Date.now() - 1, email);
+  check('After a quarter of an hour it no longer works', (await person().call('POST', 'auth/code/check', { ticket: t4, code: codeFor(t4) })).json?.error === 'code-expired');
+  const t5 = await ask(email);
+  const c5 = codeFor(t5);
+  const twice = await Promise.all([0, 1, 2].map(() => person().call('POST', 'auth/code/check', { ticket: t5, code: c5 })));
+  check('The same code three times at once signs in once', twice.filter((r) => r.status === 200).length === 1, twice.map((r) => r.status).join());
+
+  // Someone signed up with the address of another person, who then comes with a code.
+  const fake = await register('Gina');
+  await fake.call('POST', 'groups', { name: 'Trap' });
+  const gina = person();
+  const t6 = await ask(fake.email, gina);
+  const r6 = await gina.call('POST', 'auth/code/check', { ticket: t6, code: codeFor(t6) });
+  check('Whoever proves the address first gets the account without the groups', r6.json.unconfirmed === true && r6.json.leftGroups === true && (await state(gina)).groups.length === 0);
+  check('And whoever made it is out, with the password as well', (await state(fake)).me === null && (await person().call('POST', 'auth/login', { email: fake.email, password: PASSWORD })).status === 401);
+
+  // Without a password a code stands in for it.
+  const proof = async (address = email) => {
+    const ticket = await ask(address);
+    return { ticket, code: codeFor(ticket) };
+  };
+  check('Nothing serious without a code', (await Promise.all([['POST', 'auth/password', { password: 'my-first-one-1' }], ['POST', 'auth/email', { email: `x-${run}@example.com` }], ['DELETE', 'auth/account', {}], ['DELETE', 'auth/account', { password: '' }]].map((r) => fred.call(...r)))).every((r) => r.status === 401));
+  check('The code of another address does not count', (await fred.call('DELETE', 'auth/account', await proof(anna.email))).json?.error === 'code-expired');
+  check('Changing the address with a code', (await fred.call('POST', 'auth/email', { email: `fred2-${run}@example.com`, ...(await proof()) })).status === 200 && (await state(fred)).me.pendingEmail === `fred2-${run}@example.com`);
+  check('A short password does not use up the code', (await fred.call('POST', 'auth/password', { password: 'x', ...(await proof()) })).json?.error === 'weak-password');
+  check('Choosing a password with a code', (await fred.call('POST', 'auth/password', { password: 'my-first-one-1', ...(await proof()) })).status === 200 && (await state(fred)).me.password === true);
+  check('Then the password works', (await person().call('POST', 'auth/login', { email, password: 'my-first-one-1' })).status === 200);
+
+  // One network cannot fill a mailbox, and what is kept about it says nothing.
+  const pest = { 'CF-Connecting-IP': `10.250.${ip}.${Date.now() % 250}` };
+  let sent = 0;
+  for (let i = 0; i < 10; i++) if ((await client().call('POST', 'auth/code', { email: `victim-${run}@example.com` }, pest)).status === 200) sent++;
+  check('Only a few codes a day to the same address', sent === 8, `${sent} of 10`);
+  check('Counters contain no addresses', db.prepare("SELECT count(*) AS n FROM counters WHERE key LIKE '%@%'").get().n === 0);
+  check('Codes and tickets are stored as hashes only', !db.prepare('SELECT * FROM codes').all().some((r) => [t1, t2, t3, c1, c3].some((s) => r.code_hash === s || r.ticket_hash === s)));
+  check('Deleting the account with a code', (await fred.call('DELETE', 'auth/account', await proof())).status === 200 && (await state(fred)).me === null);
+  await gina.call('DELETE', 'auth/account', await proof(fake.email));
 }
 
 // ---- Limits

@@ -1,6 +1,7 @@
 import { suggestedStart } from '../shared/plan.ts';
 import { LIMITS, type Me } from '../shared/types.ts';
 import { channel, publish } from './channel.ts';
+import { checkCode, provenTicket, sendCode, useProvenTicket } from './codes.ts';
 import { accountMail, sendMail, type MailKind } from './email.ts';
 import type { Env } from './env.ts';
 import { joinGroup, leaveAllGroups } from './groups.ts';
@@ -18,6 +19,7 @@ export interface User {
   pending_email: string | null;
   name: string;
   email_verified: number;
+  has_password: 0 | 1;
   color: string;
   picture: string | null;
   share: 0 | 1;
@@ -35,7 +37,7 @@ export interface User {
 }
 /** Everything but the password hash, which leaves the database only where a password is checked. */
 export const USER_COLUMNS =
-  'u.id, u.email, u.pending_email, u.name, u.email_verified, u.color, u.picture, u.share, u.quiet, u.n_start, u.n_done, u.n_remind, u.remind_at, u.tz, u.plan_start, u.start_month, u.prefs, u.prefs_at, u.created_at';
+  "u.id, u.email, u.pending_email, u.name, u.email_verified, u.pw_hash != '' AS has_password, u.color, u.picture, u.share, u.quiet, u.n_start, u.n_done, u.n_remind, u.remind_at, u.tz, u.plan_start, u.start_month, u.prefs, u.prefs_at, u.created_at";
 
 function cookie(req: Request, value: string, maxAgeSec: number): string {
   const secure = isLocal(new URL(req.url)) ? '' : '; Secure';
@@ -85,6 +87,7 @@ export function publicMe(u: User): Me {
     picture: u.picture,
     emailVerified: !!u.email_verified,
     pendingEmail: u.pending_email,
+    password: !!u.has_password,
     share: u.share,
     quiet: u.quiet,
     notify: { start: u.n_start, done: u.n_done, remind: u.n_remind, remindAt: u.remind_at, tz: u.tz },
@@ -142,6 +145,11 @@ async function checkOwnPassword(env: Env, user: User, password: unknown): Promis
   const row = await env.DB.prepare('SELECT pw_hash FROM users WHERE id = ?').bind(user.id).first<{ pw_hash: string }>();
   if (!row || !(await verifyPassword(String(password ?? '').slice(0, 200), row.pw_hash))) throw new HttpError(401, 'wrong-password');
 }
+/** Before anything serious: the password, or a code sent to the address of the account. */
+async function checkOwner(env: Env, user: User, body: Record<string, unknown>, password: unknown): Promise<void> {
+  if (body.ticket === undefined) return checkOwnPassword(env, user, password);
+  if ((await checkCode(env, body.ticket, body.code)).toLowerCase() !== user.email.toLowerCase()) throw new HttpError(400, 'code-expired');
+}
 /**
  * With a new password everything handed out before is void: links in e-mails (also one that would move the
  * account to another address) and notifications. Devices still signed in register again by themselves.
@@ -157,12 +165,15 @@ export async function handleAuth(req: Request, env: Env, ctx: ExecutionContext, 
 
   if (route === 'POST register') {
     const body = await readJson(req);
-    const email = checkEmail(body.email);
+    // With a ticket from "code/check" the address is proven already, and no password is needed.
+    const proven = body.ticket !== undefined;
+    let email = proven ? '' : checkEmail(body.email);
     const name = str(body.name, 'name', 1, 40);
-    const password = checkPassword(body.password);
+    const password = proven ? null : checkPassword(body.password);
     // What someone reads in the Bible says something about their faith, so it needs an explicit yes.
     if (body.consent !== true) throw new HttpError(400, 'no-consent');
     await rateLimit(env.AUTH_LIMIT, `register:${clientIp(req)}`);
+    if (proven) email = await useProvenTicket(env, body.ticket);
     if (await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first()) throw new HttpError(409, 'email-taken');
     if (!(await dailyByNetwork(env, req, 'register', LIMITS.accountsPerNetworkAndDay))) throw new HttpError(429, 'too-many-today');
     const color = typeof body.color === 'string' && COLOR_RE.test(body.color) ? body.color : '#c4252d';
@@ -172,8 +183,8 @@ export async function handleAuth(req: Request, env: Env, ctx: ExecutionContext, 
     const local = localTime(Date.now(), tz);
     const start = suggestedStart(local.y, local.m, local.d);
     try {
-      await env.DB.prepare('INSERT INTO users (id, email, name, pw_hash, color, plan_start, prefs, tz, consent_at, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)')
-        .bind(user.id, email, name, await hashPassword(password), color, start, JSON.stringify({ start }), tz, Date.now())
+      await env.DB.prepare('INSERT INTO users (id, email, name, pw_hash, color, plan_start, prefs, tz, consent_at, created_at, email_verified) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?10)')
+        .bind(user.id, email, name, password === null ? '' : await hashPassword(password), color, start, JSON.stringify({ start }), tz, Date.now(), proven ? 1 : 0)
         .run();
     } catch (e) {
       // Two sign-ups with the same address at the same moment.
@@ -182,8 +193,34 @@ export async function handleAuth(req: Request, env: Env, ctx: ExecutionContext, 
     }
     const token = await createSession(env, req, user.id);
     if (typeof body.invite === 'string') await joinGroup(env, user.id, body.invite).catch((e) => console.warn('Invitation not used', e));
-    ctx.waitUntil(sendLink(env, req, 'verify', user, email));
+    if (!proven) ctx.waitUntil(sendLink(env, req, 'verify', user, email));
     return json({ ok: true }, { headers: { 'Set-Cookie': cookie(req, token, SESSION_MS / 1000) } });
+  }
+
+  // Signing in without a password, and signing up: whether there is an account shows only after the right code.
+  if (route === 'POST code') return json({ ticket: await sendCode(env, req, checkEmail((await readJson(req)).email)) });
+
+  if (route === 'POST code/check') {
+    const body = await readJson(req);
+    await rateLimit(env.USER_LIMIT, `code-check:${clientIp(req)}`);
+    const email = await checkCode(env, body.ticket, body.code);
+    const user = await env.DB.prepare('SELECT id, email_verified FROM users WHERE email = ?').bind(email).first<{ id: string; email_verified: number }>();
+    if (!user) return json({ ok: true, ticket: await provenTicket(env, email) });
+    // The same as with a new password: whoever made an account with this address without confirming it may be
+    // somebody else. Their password, their devices and their groups go, unless this is one of the devices.
+    const doubtful = !user.email_verified && (await getUser(req, env))?.id !== user.id;
+    const left = doubtful ? await leaveAllGroups(env, user.id) : [];
+    if (doubtful) {
+      await env.DB.batch([
+        env.DB.prepare("UPDATE users SET pw_hash = '', pending_email = NULL, email_verified = 1 WHERE id = ?").bind(user.id),
+        env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
+        ...forgetAccess(env, user.id),
+      ]);
+      ctx.waitUntil(Promise.all([channel(env, user.id).drop(), publish(env, left.filter((m) => m !== user.id), [{ t: 'sync' }])]));
+    } else if (!user.email_verified) await env.DB.prepare('UPDATE users SET email_verified = 1 WHERE id = ?').bind(user.id).run();
+    const token = await createSession(env, req, user.id);
+    if (typeof body.invite === 'string') await joinGroup(env, user.id, body.invite).catch((e) => console.warn('Invitation not used', e));
+    return json({ ok: true, unconfirmed: doubtful, leftGroups: left.length > 0 }, { headers: { 'Set-Cookie': cookie(req, token, SESSION_MS / 1000) } });
   }
 
   if (route === 'POST login') {
@@ -193,7 +230,7 @@ export async function handleAuth(req: Request, env: Env, ctx: ExecutionContext, 
     // Per address from everywhere: high enough that a stranger cannot lock someone out with wrong guesses.
     await rateLimit(env.USER_LIMIT, `login:${email}`);
     const row = await env.DB.prepare('SELECT id, pw_hash FROM users WHERE email = ?').bind(email).first<{ id: string; pw_hash: string }>();
-    const ok = await verifyPassword(String(body.password ?? '').slice(0, 200), row?.pw_hash ?? DUMMY_HASH);
+    const ok = await verifyPassword(String(body.password ?? '').slice(0, 200), row?.pw_hash || DUMMY_HASH);
     if (!row || !ok) throw new HttpError(401, 'invalid-credentials');
     const token = await createSession(env, req, row.id);
     if (typeof body.invite === 'string') await joinGroup(env, row.id, body.invite).catch((e) => console.warn('Invitation not used', e));
@@ -273,9 +310,9 @@ export async function handleAuth(req: Request, env: Env, ctx: ExecutionContext, 
 
   if (route === 'POST email') {
     const body = await readJson(req);
-    await checkOwnPassword(env, user, body.password);
     const email = checkEmail(body.email);
     if (email === user.email) throw new HttpError(400, 'same-email');
+    await checkOwner(env, user, body, body.password);
     if (await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first()) throw new HttpError(409, 'email-taken');
     if (user.email_verified) {
       await env.DB.prepare('UPDATE users SET pending_email = ? WHERE id = ?').bind(email, user.id).run();
@@ -294,8 +331,9 @@ export async function handleAuth(req: Request, env: Env, ctx: ExecutionContext, 
 
   if (route === 'POST password') {
     const body = await readJson(req);
-    await checkOwnPassword(env, user, body.current);
+    // First what can be wrong with the new one, so a code is not used up in vain.
     const password = checkPassword(body.password);
+    await checkOwner(env, user, body, body.current);
     const keep = (await sessionHash(req)) ?? '';
     await env.DB.batch([
       env.DB.prepare('UPDATE users SET pw_hash = ?, pending_email = NULL WHERE id = ?').bind(await hashPassword(password), user.id),
@@ -308,7 +346,8 @@ export async function handleAuth(req: Request, env: Env, ctx: ExecutionContext, 
   }
 
   if (route === 'DELETE account') {
-    await checkOwnPassword(env, user, (await readJson(req)).password);
+    const body = await readJson(req);
+    await checkOwner(env, user, body, body.password);
     const mates = await leaveAllGroups(env, user.id);
     await env.DB.batch([env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id), env.DB.prepare('DELETE FROM counters WHERE key IN (?, ?)').bind(`mail:${user.id}`, `sync:${user.id}`)]);
     ctx.waitUntil(Promise.all([publish(env, mates.filter((m) => m !== user.id), [{ t: 'sync' }]), channel(env, user.id).drop()]));

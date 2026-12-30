@@ -36,6 +36,19 @@ What moves is a layer of its own that is only shifted, turned or faded (`Layers.
 
 `climb.ts` says where the 15 stations lie for a given size and finds room for the faces and names, `mountain.ts` draws the mountain round that path. `shelf.ts` puts the books on boards of a given width.
 
+### How large everything is
+
+`src/client/lib/size.ts` draws the pages at nine tenths of the size they are designed in, times what is chosen in the settings. Phones and tablets get it as the scale in the viewport tag, so the layout follows by itself. Browsers on computers ignore that tag, there the body gets a CSS `zoom`. Two rules follow from that:
+
+- What is measured in pixels of the window (`getBoundingClientRect`, `clientX`, `innerWidth`) is divided by `zoom()` before it is used as a CSS length or compared with `offsetWidth`.
+- `100vw` and `100dvh` are divided by `var(--zoom)` where the full window is meant.
+
+### Signing in with a code
+
+`src/worker/codes.ts` keeps a request for a code under a random ticket, and only the hashes of both. The ticket stays in the browser that asked, the six digits go to the address. A code is worth nothing without its ticket, holds for 15 minutes and five tries. So nobody can guess it, and nobody can lock someone else out by asking for codes. An account without a password has an empty `pw_hash`. Whatever needs the password otherwise (changing the address, deleting the account) takes a code from it.
+
+An account that somebody made with a foreign address and never confirmed is taken over by the first person who proves the address: the password, the sessions and the groups of the first one are gone then.
+
 ### What others may see
 
 The server decides, not the page (`src/worker/state.ts`). Members of the same group see name, colour, picture, read days and the last reading. With "share" off they see only name, colour and picture. A quiet reading is not told to anyone, neither live nor as a notification.
@@ -73,7 +86,7 @@ node scripts/checks/seed.mjs           # five people in a group and one in her s
 | --- | --- |
 | `api.mjs` | The server without a page: who may do what, limits, privacy, live messages |
 | `flows.mjs` | Two friends use the app with real clicks, from the first visit to deleting the accounts |
-| `tour.mjs [scene …]` | Pictures of every page in four sizes, light and dark. Finds content that is too wide, small tap targets, weak contrast and console errors |
+| `tour.mjs [scene …]` | Pictures of every page in four sizes, light and dark. Finds content that is too wide, small tap targets, weak contrast and console errors. `DRAWN=150` does the same in the largest size of the settings |
 | `robust.mjs [part …]` | What people do without meaning any harm: nonsense in every field, wild and double taps, odd addresses, damaged storage, foreign answers, a connection that comes and goes. Its parts may run at the same time |
 | `offline.mjs` | The built app without a connection, and a push message on the screen |
 | `update.mjs` | The notice about a new version, while the server is swapped |
