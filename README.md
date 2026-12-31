@@ -76,7 +76,7 @@ Beröa ist ein kostenloser Leseplan für die ganze Bibel in zwei Jahren. Du begi
 
 ## The plan
 
-[data/plan.txt](data/plan.txt) contains the 360 readings. The books follow the course of history, the New Testament and the Psalms are spread over both years, so that no month consists of one kind of text only. A script checks that every chapter of the Bible appears exactly once.
+[data/plan.txt](data/plan.txt) contains the 360 readings. The Old and the New Testament run side by side, each in the order in which things happened: Chronicles next to Samuel and Kings, the prophets with the kings of their days, the letters at their place in Acts. The Gospels stay whole and follow one another. The Psalms are spread over both years. Where a date is disputed, as with Job or Joel, the plan takes one of the conservative views. A script checks that every chapter of the Bible appears exactly once.
 
 ## Getting started
 

@@ -1,19 +1,21 @@
-import type { PlanDay } from '../../shared/plan.ts';
+import { daysOf, type PlanDay } from '../../shared/plan.ts';
 
 export type Question =
   | { type: 'choice'; q: string; options: string[]; answer: number; ref: string; why: string }
   | { type: 'order'; q: string; items: { text: string; ref: string }[]; why: string }
   | { type: 'truth'; q: string; answer: boolean; ref: string; why: string };
 
-const FILES = import.meta.glob<{ day: number; reading: string; questions: Question[] }[]>('../../../data/quiz/*.json', { import: 'default' });
+const FILES = import.meta.glob<{ reading: string; questions: Question[] }[]>('../../../data/quiz/*.json', { import: 'default' });
+const PER_FILE = 15;
 
-/** The questions of one reading. A month is loaded when it is needed. */
+/** The questions of one reading. A file of them is loaded when it is needed. */
 export async function questionsFor(day: PlanDay): Promise<Question[]> {
-  const file = await FILES[`../../../data/quiz/month-${String(day.month + 1).padStart(2, '0')}.json`]();
-  return file[day.d - 1].questions;
+  const place = __QUIZ_PLACES__[day.id];
+  const file = await FILES[`../../../data/quiz/part-${String(Math.floor(place / PER_FILE) + 1).padStart(2, '0')}.json`]();
+  return file[place % PER_FILE].questions;
 }
-/** Fetches a month in advance, so the quiz is there without a connection as well. */
-export const prepareQuiz = (day: PlanDay) => void questionsFor(day).catch(() => {});
+/** Fetches the questions of the whole month in advance, so the quiz is there without a connection as well. */
+export const prepareQuiz = (day: PlanDay) => void Promise.all(daysOf(day.month).map(questionsFor)).catch(() => {});
 
 export function shuffled(n: number): number[] {
   const a = Array.from({ length: n }, (_, i) => i);

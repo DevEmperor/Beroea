@@ -3,6 +3,7 @@ import { bibleLink, chapterUrl, videoFor } from '../src/client/lib/bible.ts';
 import { arrange, lift, wayUp } from '../src/client/lib/climb.ts';
 import { duration, firstLetter, list } from '../src/client/lib/format.ts';
 import { completes, contents } from '../src/client/lib/progress.ts';
+import { questionsFor, type Question } from '../src/client/lib/quiz.ts';
 import { findReferences } from '../src/client/lib/references.ts';
 import { searchPlan } from '../src/client/lib/search.ts';
 import { boards, lengthOf, PARTS, VOLUMES } from '../src/client/lib/shelf.ts';
@@ -11,7 +12,7 @@ import janJun2 from '../src/client/scenes/jan-jun-2.ts';
 import julDec1 from '../src/client/scenes/jul-dec-1.ts';
 import julDec2 from '../src/client/scenes/jul-dec-2.ts';
 import { Paint } from '../src/client/scenes/kit.ts';
-import { BOOKS, CHAPTERS, DAYS, monthFrom, monthNumber, planAt, suggestedStart } from '../src/shared/plan.ts';
+import { BOOKS, CHAPTERS, DAYS, monthFrom, monthNumber, parseReading, planAt, suggestedStart } from '../src/shared/plan.ts';
 import { DEFAULT_PREFS } from '../src/shared/types.ts';
 
 const START = monthNumber(2027, 1);
@@ -179,9 +180,22 @@ describe('the way up the mountain', () => {
   });
 });
 
+describe('the quiz', () => {
+  it('has the questions of every reading, wherever the plan puts it', async () => {
+    const files = Object.values(import.meta.glob<{ reading: string; questions: Question[] }[]>('../data/quiz/*.json', { import: 'default', eager: true })).flat();
+    for (const day of DAYS) expect(await questionsFor(day), day.title).toEqual(files.find((f) => f.reading.replace('Psalmen', 'Psalm') === day.title)?.questions);
+  });
+});
+
 describe('the pictures of the months', () => {
+  const scenes = [janJun1, julDec1, janJun2, julDec2].flat();
+  it('show something that is read in their month', () => {
+    scenes.forEach((s, month) => {
+      const { book, from } = parseReading(s.ref)[0];
+      expect(DAYS[CHAPTERS[BOOKS[book].start + from - 1].day].month, s.text).toBe(month);
+    });
+  });
   it('can all be drawn, small enough and without a wrong number', () => {
-    const scenes = [janJun1, julDec1, janJun2, julDec2].flat();
     expect(scenes).toHaveLength(24);
     for (const s of scenes) {
       const layers = s.draw(new Paint('test'));

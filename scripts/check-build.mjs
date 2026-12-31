@@ -31,8 +31,8 @@ if (problems.length) console.warn('Possibly missing in older browsers:\n  ' + pr
 
 const errors = [];
 if (kb > BUDGET_KB) errors.push('The first visit exceeds its budget.');
-const months = assets.filter((f) => /^month-\d\d-.*\.js$/.test(f)).length;
-if (months !== 24) errors.push(`${months} quiz files instead of 24.`);
+const quiz = assets.filter((f) => /^part-\d\d-.*\.js$/.test(f)).length;
+if (quiz !== 24) errors.push(`${quiz} quiz files instead of 24.`);
 if (!existsSync(join(dist, 'sw.js')) || /__(?:PRECACHE|VERSION)__/.test(readFileSync(join(dist, 'sw.js'), 'utf8'))) errors.push('The service worker is missing or not filled in.');
 if (assets.some((f) => f.endsWith('.map'))) errors.push('Source maps would be published.');
 // The build once shortened the endless movement in the pictures to "none". In development everything was fine.

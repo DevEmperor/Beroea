@@ -1,4 +1,4 @@
-// Checks the plan and the quiz (every chapter exactly once, quiz days match the plan) and prints a summary.
+// Checks the plan and the quiz (every chapter exactly once, questions for every reading) and prints a summary.
 // Runs before every build, so a slip in data/ never reaches the website.
 import { readFileSync, readdirSync } from 'node:fs';
 
@@ -6,6 +6,19 @@ const read = (p) => readFileSync(new URL('../data/' + p, import.meta.url), 'utf8
 const books = JSON.parse(read('books.json'));
 const byName = new Map(books.map((b, i) => [b[0], i]));
 const problems = [];
+
+// The questions belong to a reading, wherever the plan puts it (see quizPlaces in vite.config.ts).
+const quiz = new Map();
+const files = readdirSync(new URL('../data/quiz', import.meta.url)).sort();
+if (files.length !== 24) problems.push('quiz: not 24 files');
+for (const file of files) {
+  const readings = JSON.parse(read('quiz/' + file));
+  if (readings.length !== 15) problems.push(`quiz: ${file} has ${readings.length} readings`);
+  for (const q of readings) {
+    if (quiz.has(q.reading)) problems.push(`quiz: "${q.reading}" twice`);
+    quiz.set(q.reading, q.questions);
+  }
+}
 
 const seen = new Map();
 const lines = read('plan.txt').trim().split('\n');
@@ -18,7 +31,6 @@ lines.forEach((line, i) => {
   if (!theme) problems.push(`plan: ${ym} has no theme`);
   const list = readings.split(';');
   if (list.length !== 15) problems.push(`plan: ${ym} has ${list.length} readings`);
-  const quiz = JSON.parse(read(`quiz/month-${String(i + 1).padStart(2, '0')}.json`));
   list.forEach((text, d) => {
     days++;
     for (const part of text.split(', ')) {
@@ -36,18 +48,16 @@ lines.forEach((line, i) => {
         seen.set(key, `${ym} ${d + 1}`);
       }
     }
-    const q = quiz[d];
-    if (q?.day !== d + 1 || q.reading !== text) problems.push(`quiz: ${ym} ${d + 1} is for "${q?.reading}" instead of "${text}"`);
-    for (const x of q?.questions ?? []) {
+    const questions = quiz.get(text) ?? [];
+    for (const x of questions) {
       const ok =
         x.q && x.why && (x.type === 'choice' ? x.options.length === 4 && new Set(x.options).size === 4 && x.options[x.answer] : x.type === 'order' ? x.items.length === 4 : x.type === 'truth' && typeof x.answer === 'boolean');
       if (!ok) problems.push(`quiz: ${ym} ${d + 1}: ${x.q}`);
     }
-    if (q?.questions.length !== 4) problems.push(`quiz: ${ym} ${d + 1} has ${q?.questions.length} questions`);
+    if (questions.length !== 4) problems.push(`quiz: "${text}" has ${questions.length} questions`);
   });
 });
 for (const [name, , , words] of books) words.forEach((_, c) => seen.has(`${name} ${c + 1}`) || problems.push(`plan: ${name} ${c + 1} is missing`));
-if (readdirSync(new URL('../data/quiz', import.meta.url)).length !== 24) problems.push('quiz: not 24 files');
 
 if (problems.length) {
   console.error(problems.join('\n'));

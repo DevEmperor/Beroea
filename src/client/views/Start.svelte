@@ -20,7 +20,7 @@
   const read = new Set(Array.from({ length: 69 }, (_, i) => i));
   let minutes = $derived(Math.round(daysOf(month).reduce((n, d) => n + d.minutes, 0) / 15));
 
-  /** One of the four questions about the 12th of January (data/quiz/month-01.json). */
+  /** One of the four questions about the 12th of January (data/quiz/part-01.json). */
   const EXAMPLE = {
     q: 'Was sieht Jakob in Bethel im Traum?',
     options: ['Einen Dornbusch, der brennt und bleibt', 'Eine Leiter zum Himmel mit Gottes Engeln', 'Sterne, die sich vor ihm tief verneigen', 'Ein Heer von Engeln, das ihn umlagert'],

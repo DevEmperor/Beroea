@@ -1,7 +1,7 @@
 <script lang="ts">
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { list } from '../lib/format.ts';
-  import { entry, idOfBook, imageUrl, loadIndex } from '../lib/library.svelte.ts';
+  import { entry, idOfBook, imageUrl, loadIndex, theIndex } from '../lib/library.svelte.ts';
   import { store } from '../lib/store.svelte.ts';
 
   /** What the library says about these books, as a way into it. `begins`: those that begin with today's reading. */
@@ -9,12 +9,13 @@
   $effect(() => void loadIndex().catch(() => {}));
   let parts = $derived(books.map((b) => ({ b, e: entry(idOfBook(b)) })).filter((p) => p.e));
   let news = $derived(parts.filter((p) => begins.includes(p.b)).map((p) => p.e!.title));
+  let source = $derived(`${store.me?.library?.name} von ${theIndex()?.author}`);
 </script>
 
 {#if parts.length}
   <section class={{ card: !flat }}>
-    {#if flat}<h3>{store.me?.library?.name}</h3>
-    {:else}<header><h2>{news.length ? `Heute ${news.length > 1 ? 'beginnen' : 'beginnt'} ${list(news)}` : store.me?.library?.name}</h2></header>{/if}
+    {#if flat}<h3>{source}</h3>
+    {:else}<header><h2>{#if news.length}Heute {news.length > 1 ? 'beginnen' : 'beginnt'} {list(news)}<small>{source}</small>{:else}{source}{/if}</h2></header>{/if}
     {#each parts as { b, e } (b)}
       <a href="/library/{e!.id}">
         <img src={imageUrl(e!.id, true)} alt="" width="480" height="265" loading="lazy" decoding="async" />
@@ -26,6 +27,15 @@
 {/if}
 
 <style>
+  h2 small {
+    display: block;
+    margin-top: 3px;
+    font-size: 15px;
+    font-stretch: 100%;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--soft);
+  }
   a {
     display: flex;
     align-items: center;

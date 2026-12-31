@@ -156,7 +156,7 @@
   </section>
 {/snippet}
 
-<a class="link back" href="/library"><ChevronLeft />{store.me?.library?.name}</a>
+<a class="link back" href="/library"><ChevronLeft />{store.me?.library?.name}{#if theIndex()}{' '}von {theIndex()?.author}{/if}</a>
 {#if failed}
   <h1 tabindex="-1">Das ist gerade nicht da</h1>
   <p class="wrong" role="alert">{failed}</p>

@@ -72,9 +72,6 @@
 {/if}
 
 <style>
-  form {
-    padding-top: 18px;
-  }
   .ready {
     margin-bottom: 12px;
   }

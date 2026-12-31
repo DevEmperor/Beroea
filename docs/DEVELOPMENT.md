@@ -4,7 +4,7 @@
 
 | Path | What |
 | --- | --- |
-| `data/` | The plan (`plan.txt`), chapter lengths, videos, and the quiz, one file per month |
+| `data/` | The plan (`plan.txt`), chapter lengths, videos, and the quiz in 24 files |
 | `src/shared/` | The plan as data and calendar, types shared by both sides |
 | `src/client/` | The app: Svelte 5, no router or state library |
 | `src/client/scenes/` | The pictures of the 24 months and the mountain of the group, as drawing instructions |
@@ -23,6 +23,10 @@ The page works on its own copy of everything. A tick counts at once, is kept in 
 ### When the plan begins
 
 `data/plan.txt` has 24 months without a year. Everyone has a month in which their plan begins, kept as one number (`monthNumber` in `src/shared/plan.ts`). `planAt(start, year, month, day)` says where a date stands. A second setting, `startMonth`, leaves out earlier months for people who join a plan that is under way.
+
+### Changing the order of the plan
+
+The questions of the quiz belong to a reading, not to a day. The build looks up in `data/quiz/` where they stand (`quizPlaces` in `vite.config.ts`), so readings can move in `data/plan.txt` without touching them. The number `day` in those files is only where a reading stood when its questions were written. Ticks belong to a day, though: once people have read a month, its order has to stay. The picture of a month shows something that is read in it, which a test checks.
 
 ### The icon in someone's colour
 

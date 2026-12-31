@@ -53,7 +53,7 @@
 {/snippet}
 
 <div class="head">
-  <h1 tabindex="-1">{store.me?.library?.name}</h1>
+  <h1 tabindex="-1">{store.me?.library?.name}{#if index}<small>von {index.author}</small>{/if}</h1>
 </div>
 <label class="search">
   <Search />
@@ -94,10 +94,18 @@
       </ul>
     {/each}
   {/each}
-  <p class="soft by">Von {index.author}</p>
 {:else if !failed}<div class="ghost" aria-hidden="true"></div>{/if}
 
 <style>
+  h1 small {
+    display: block;
+    margin-top: 5px;
+    font-size: 21px;
+    font-stretch: 100%;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0;
+  }
   .search {
     position: relative;
     display: block;
@@ -182,9 +190,6 @@
   .none {
     padding: 20px 18px;
     color: var(--soft);
-  }
-  .by {
-    margin-top: 28px;
   }
   .ghost {
     height: 60vh;

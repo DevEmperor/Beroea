@@ -4,8 +4,19 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig, type Plugin } from 'vite';
 
-/** Loaded when it is needed, not with the first visit: the quiz of a month, and what lib/lazy.svelte.ts names. */
-const ON_DEMAND = /^(month-\d\d|Admin.*|Library.*)$/;
+/** Loaded when it is needed, not with the first visit: the quiz, and what lib/lazy.svelte.ts names. */
+const ON_DEMAND = /^(part-\d\d|Admin.*|Library.*)$/;
+
+const data = (file: string) => readFileSync(new URL('./data/' + file, import.meta.url), 'utf8');
+/**
+ * Where the questions of each day stand, counted through all files of data/quiz (15 readings each). They belong
+ * to a reading and not to a day, so the plan can be put in another order without touching them.
+ */
+function quizPlaces(): number[] {
+  const files = readdirSync(new URL('./data/quiz', import.meta.url)).sort();
+  const readings = files.flatMap((f) => (JSON.parse(data('quiz/' + f)) as { reading: string }[]).map((q) => q.reading));
+  return data('plan.txt').trim().split('\n').flatMap((line) => line.split('|')[2].split(';')).map((r) => readings.indexOf(r));
+}
 
 type Bundle = Record<string, { type: 'asset' } | { type: 'chunk'; isEntry: boolean; name: string; imports: string[]; dynamicImports: string[]; viteMetadata?: { importedCss: Set<string> } }>;
 /** Every built file without those that only belong to parts loaded on demand. */
@@ -49,7 +60,7 @@ const VERSION: string = process.env.BEROEA_VERSION || JSON.parse(readFileSync(ne
 
 export default defineConfig(({ mode }) => ({
   plugins: mode === 'test' ? [] : [svelte(), cloudflare({ viteEnvironment: { name: 'worker' } }), serviceWorker()],
-  define: { __APP_VERSION__: JSON.stringify(VERSION) },
+  define: { __APP_VERSION__: JSON.stringify(VERSION), __QUIZ_PLACES__: JSON.stringify(quizPlaces()) },
   environments: {
     client: {
       build: { target: ['safari16.4', 'es2022'] },

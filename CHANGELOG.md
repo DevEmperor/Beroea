@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0 – 2026-12-31
+
+- **The plan follows the course of history more closely, still with both Testaments side by side.** Chronicles stands next to the chapters of Samuel and Kings that tell of the same time. The prophets stand with the kings of their days, so Jeremiah, Ezekiel and Daniel take turns. The letters stand at the place in Acts where they were probably written. It is the same 360 readings, and nothing changes before the ninth month or in the last one.
+- The menu above the questions to the database has room above it again.
+
 ## 1.6.1 – 2026-12-30
 
 - **The printed plan fits its two sheets again.** The first year ran into the second and both lay on top of each other. Now four months stand side by side in larger type, the sheets no longer depend on the margins of the browser, and what has been read gets a tick that is printed without background colours as well.

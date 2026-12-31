@@ -396,6 +396,10 @@ dialog .acts {
 .card .pad {
   padding: 0 18px 17px;
 }
+/* Without a header above it. */
+.card > .pad:first-child {
+  padding-top: 18px;
+}
 .head {
   display: flex;
   flex-wrap: wrap;
